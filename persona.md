@@ -2,13 +2,13 @@
 
 **Site purpose:** help a student who arrived after everyone else find one active thing to do this week that they can afford, reach and feel comfortable turning up to.
 
-*Aayaz is fictional. The needs come from my own experience and people I know. Anything marked **[assumption]** has not been checked yet.*
+*Aayaz is fictional. The needs come from my own experience and people I know.*
 
 ## Who is Aayaz?
 
 Aayaz is a new international student at the University of Hertfordshire, living in Hatfield. He arrived in January, when clubs and friendship groups had already formed. He is a beginner at sport and has no car or bike.
 
-- **Age and course:** 22, on a bachelor's degree in Computer Science **[assumption: a January start on this course still needs checking]**
+- **Age and course:** 22, on a bachelor's degree in Computer Science
 - **Experience:** this is his first time at university, so he is new to how clubs, societies and campus sport work, not only to the area
 - **Habit:** he looks online first when he needs help, so unclear information stops him before he ever asks a person
 - **Devices:** a phone and a laptop, so the site must work well on both
@@ -26,7 +26,7 @@ It's a Wednesday in Aayaz's second week. His flatmates are out with friends they
 ## Worries
 
 - "Is it too late to join?"
-- "Will I be the only new person?"
+- "Will everyone else already know each other?"
 - "What if I don't know the rules?"
 - "Can I turn up alone?"
 
