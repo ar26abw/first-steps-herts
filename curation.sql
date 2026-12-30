@@ -96,3 +96,50 @@ WHERE (site_id = 'site1' AND id IN (44, 46, 48, 60, 68, 74, 78, 1115, 1162, 1240
         1620, 1653, 1879, 1963, 1972, 2076, 2077, 2382, 2388))
    OR (site_id = 'site2' AND id IN (68, 69, 70, 204))
    OR (site_id = 'site3' AND id IN (48, 51, 54, 57, 496));
+
+
+-- ============================================================
+-- 2. CORRECT mistakes in posts we keep
+-- ============================================================
+-- Each one could send Aayaz to the wrong place or confuse him. The authors did
+-- not write our corrections, so every post changed here starts with a "Note
+-- from this site" saying what we did. No new sentence is placed inside an
+-- author's text. The supplied data file is never changed: this runs on the
+-- copy in the browser.
+
+-- 2.1 This post says Ellenbrook Fields has a weekly parkrun. Two others
+-- (site3/458 and site3/490) say it has stopped. The author's text is untouched.
+UPDATE posts SET content =
+  '<p class="site-note"><strong>Note from this site:</strong> This post mentions a weekly parkrun at Ellenbrook Fields. Two other posts here say it no longer takes place. They list Stanborough Park as a nearby option, on Saturdays at 9am.</p>'
+  || content
+WHERE site_id = 'site4' AND id = 263;
+
+-- 2.2 The Active Students post ends with a review of Westminster Lodge, a
+-- leisure centre in St Albans. Cut the review and keep the real advice.
+UPDATE posts SET content =
+  '<p class="site-note"><strong>Note from this site:</strong> We removed the review at the end of this post because it described a different place, Westminster Lodge.</p>'
+  || SUBSTR(content, 1, INSTR(content, '<h3 class="wp-block-heading">Quick info</h3>') - 1)
+WHERE site_id = 'site4' AND id = 427
+  AND INSTR(content, '<h3 class="wp-block-heading">Quick info</h3>') > 0;
+
+-- 2.3 The Sports Village is on the de Havilland campus, not College Lane.
+UPDATE posts SET content =
+  '<p class="site-note"><strong>Note from this site:</strong> We corrected the Sports Village address. The original post said College Lane Campus, but it is on de Havilland Campus.</p>'
+  || REPLACE(content, 'College Lane Campus, Hatfield', 'de Havilland Campus, Hatfield')
+WHERE site_id = 'site5' AND id = 154;
+
+-- 2.4 This post ends with the writer's working notes ("SEO keywords"). Cut
+-- those and leave the authors' list of venues as they wrote it.
+UPDATE posts SET content =
+  '<p class="site-note"><strong>Note from this site:</strong> We removed working notes from the end of this post. The list of venues is unchanged.</p>'
+  || SUBSTR(content, 1, INSTR(content, '<h2 class="wp-block-heading">Simple football ground diagram</h2>') - 1)
+WHERE site_id = 'site5' AND id = 205
+  AND INSTR(content, '<h2 class="wp-block-heading">Simple football ground diagram</h2>') > 0;
+
+-- 2.5 The dated events are over. Keep only the weekly campus walk, which has
+-- no end date.
+UPDATE posts SET content =
+  '<p class="site-note"><strong>Note from this site:</strong> We removed the other events in this post because their dates have passed or they are not activities. Check that the walk is still running before you go.</p>'
+  || SUBSTR(content, INSTR(content, '<h3 class="wp-block-heading">Campus Wellness Walk</h3>'))
+WHERE site_id = 'site5' AND id = 135
+  AND INSTR(content, '<h3 class="wp-block-heading">Campus Wellness Walk</h3>') > 0;
