@@ -143,3 +143,48 @@ UPDATE posts SET content =
   || SUBSTR(content, INSTR(content, '<h3 class="wp-block-heading">Campus Wellness Walk</h3>'))
 WHERE site_id = 'site5' AND id = 135
   AND INSTR(content, '<h3 class="wp-block-heading">Campus Wellness Walk</h3>') > 0;
+
+
+-- ============================================================
+-- 3. FIX unclear titles
+-- ============================================================
+-- Aayaz decides from the card. Titles such as "Sports", "Parks and natures"
+-- and "Hatfield" do not tell him what he would get. These titles are ours, and
+-- the page says so.
+
+UPDATE posts SET title = CASE id
+  WHEN 84 THEN 'Accessible Gyms and Pools in Hertfordshire'
+  WHEN 1076 THEN 'Staying Active in Hatfield'
+  WHEN 1087 THEN 'Stanborough Park: Lakes and Open Spaces'
+  WHEN 1144 THEN 'Planning an Accessible Day Out'
+  WHEN 1156 THEN 'Get Moving: Simple Ways to Stay Fit'
+  WHEN 1185 THEN 'Cycling Routes and Tips for Beginners'
+  WHEN 1189 THEN 'Find Your Sport: Clubs, Tasters and Casual Games'
+  WHEN 1904 THEN 'Verulamium Park: Roman Walls and Lakeside Paths'
+  WHEN 2211 THEN 'Café Sport at the Sports Village'
+  WHEN 2221 THEN 'Café Ambition on de Havilland Campus'
+END
+WHERE site_id = 'site1' AND id IN (84, 1076, 1087, 1144, 1156, 1185, 1189, 1904, 2211, 2221);
+
+UPDATE posts SET title = CASE id
+  WHEN 65 THEN 'Active Places in Welwyn Garden City'
+  WHEN 66 THEN 'Active Places in St Albans'
+  WHEN 232 THEN 'Active Places in Hatfield'
+END
+WHERE site_id = 'site2' AND id IN (65, 66, 232);
+
+UPDATE posts SET title = CASE id
+  WHEN 265 THEN 'Ellenbrook Fields: Plan Your Visit'
+  WHEN 297 THEN 'PureGym Hatfield'
+  WHEN 310 THEN 'College Lane Outdoor Court (MUGA) and 3G Pitch'
+END
+WHERE site_id = 'site3' AND id IN (265, 297, 310);
+
+UPDATE posts SET title = CASE id
+  WHEN 10 THEN 'Casual Campus Football and Fitness Groups'
+  WHEN 135 THEN 'Free Campus Wellness Walk on Wednesdays'
+  WHEN 154 THEN 'Hatfield Gyms: Prices and Joining Fees'
+  WHEN 182 THEN 'Six Hertfordshire Parks to Walk In'
+  WHEN 205 THEN 'Football Pitches in Hatfield'
+END
+WHERE site_id = 'site5' AND id IN (10, 135, 154, 182, 205);
