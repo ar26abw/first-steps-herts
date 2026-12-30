@@ -188,3 +188,62 @@ UPDATE posts SET title = CASE id
   WHEN 205 THEN 'Football Pitches in Hatfield'
 END
 WHERE site_id = 'site5' AND id IN (10, 135, 154, 182, 205);
+
+
+-- ============================================================
+-- 4. ADD short summaries for the main posts
+-- ============================================================
+-- Without one, the card shows the first 160 characters and often stops mid-
+-- word. These answer his questions first: cost, whether beginners are welcome
+-- and how to get there. These are our words, not the authors', and the page
+-- says so. The facts come from the posts.
+
+UPDATE posts SET excerpt = CASE id
+  WHEN 2524 THEN 'Two campus gyms, a pool, a climbing wall and 28 sports clubs, with a free shuttle bus between campuses. Show your student ID to board.'
+  WHEN 2537 THEN 'Free Active Students sessions for complete beginners. No sign-up fee and no commitment. Also covers club tasters and free bike hire.'
+  WHEN 54 THEN 'How to choose a gym, what to ask about contracts and joining fees, and a simple plan for your first week.'
+END
+WHERE site_id = 'site1' AND id IN (2524, 2537, 54);
+
+UPDATE posts SET excerpt = CASE id
+  WHEN 232 THEN 'The Sports Village, local gyms, and parks with free outdoor gym equipment.'
+END
+WHERE site_id = 'site2' AND id IN (232);
+
+UPDATE posts SET excerpt = CASE id
+  WHEN 287 THEN 'Free park in St Albans with a lake and Roman remains. The Uno 602 bus is a common link from Hatfield.'
+  WHEN 277 THEN 'Two lakes, long paths and seasonal watersports. Uno buses from Hatfield serve the road beside it.'
+  WHEN 256 THEN 'Free walks near both campuses, from short woodland loops to the Alban Way.'
+  WHEN 305 THEN 'The town''s main public pool, with a gym and classes. Reach it by local bus from College Lane.'
+  WHEN 310 THEN 'An outdoor court for casual games, listed as free for students. The 3G pitch costs extra.'
+  WHEN 458 THEN 'Free walks, parkrun, campus courts, student clubs and workouts in your room.'
+  WHEN 461 THEN 'Three easy walks with clear routes, including a first outing on the Alban Way.'
+  WHEN 476 THEN 'What to bring, what to do and how to keep it short in your first week.'
+  WHEN 480 THEN 'A 20-minute workout for your room. No equipment needed.'
+  WHEN 482 THEN 'How clubs and tasters work, and what to check before you pay. Ask the club if it is still taking new members.'
+  WHEN 490 THEN 'Free 5k events on Saturdays at 9am. You can walk, and a volunteer always finishes last. Register online first.'
+  WHEN 498 THEN 'Ways to meet people by doing something regularly, starting with one small invitation.'
+END
+WHERE site_id = 'site3' AND id IN (287, 277, 256, 305, 310, 458, 461, 476, 480, 482, 490, 498);
+
+UPDATE posts SET excerpt = CASE id
+  WHEN 263 THEN 'Free, mostly flat paths near de Havilland campus. Other posts say the weekly parkrun here has stopped.'
+  WHEN 276 THEN 'A flat, traffic-free path between Hatfield and St Albans. Free, and you can turn back whenever you like.'
+  WHEN 283 THEN 'Casual sport sessions for Herts students. No experience needed: you just turn up.'
+  WHEN 290 THEN 'Free parks, trails and weekly 5k events for students on a budget.'
+  WHEN 291 THEN 'Pay for each visit to a gym or pool, with no contract or monthly fee.'
+  WHEN 418 THEN 'Not a confident swimmer? Lanes are split by speed, so you can stay in the slow one.'
+  WHEN 421 THEN 'Beginners are welcome. You will usually need an induction or taster session first.'
+  WHEN 427 THEN 'Relaxed sessions where many people are trying a sport for the first time. No pressure to come every week.'
+  WHEN 445 THEN 'Gentle, guided classes with easier versions of each pose. Tell the instructor it is your first time.'
+  WHEN 451 THEN 'When paying per visit makes sense, and when a membership may be cheaper.'
+END
+WHERE site_id = 'site4' AND id IN (263, 276, 283, 290, 291, 418, 421, 427, 445, 451);
+
+UPDATE posts SET excerpt = CASE id
+  WHEN 10 THEN 'Beginner-friendly 5-a-side and casual fitness groups. Free or low cost.'
+  WHEN 135 THEN 'Every Wednesday at 2pm, outside the Forum on College Lane. Free. Last checked in October 2026, so confirm it is still running.'
+  WHEN 154 THEN 'Compare NRG, PureGym, the Sports Village and Hatfield Leisure Centre before you pay. Prices were listed in 2026 and can change.'
+  WHEN 205 THEN 'Five places to play football in Hatfield, with addresses. Check prices and booking with each venue.'
+END
+WHERE site_id = 'site5' AND id IN (10, 135, 154, 205);
