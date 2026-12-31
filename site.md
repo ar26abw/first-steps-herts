@@ -1,18 +1,18 @@
 ---
-title: "How the Days Out in Herts site works"
+title: "How the First Steps Herts site works"
 subtitle: "A beginner-friendly tour of site.html"
 ---
 
 # The site's job
 
-**Days Out in Herts** brings posts from several WordPress sites into one
+**First Steps Herts** brings posts from several WordPress sites into one
 browsable page.
 
 - Visitors can filter posts by source site or category.
 - Each matching post appears as a card with a title, date, short description,
   and (when available) a photo.
-- The page uses the visitor profile in `persona.md`: a Hertfordshire parent
-  looking for family-friendly outdoor activities and some local fitness options.
+- The page uses the visitor profile in `persona.md`: Aayaz, a new
+  international student in Hatfield who is a beginner, on a budget and has no car.
 
 The page is not a WordPress theme. It reads an exported dataset and builds a
 small, separate browsing experience in the web browser.

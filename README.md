@@ -2,7 +2,7 @@
 
 A single-page website that helps new University of Hertfordshire students find affordable ways to get active, explore the area and meet people.
 
-> **Status:** in development. The site currently shows the original starter version. Progress is tracked in [Issues](https://github.com/ar26abw/first-steps-herts/issues).
+> **Status:** in development. Posts are now chosen and sorted into topics for a new student. Progress is tracked in [Issues](https://github.com/ar26abw/first-steps-herts/issues).
 
 ## How it works
 
