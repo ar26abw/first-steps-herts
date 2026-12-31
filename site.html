@@ -11,55 +11,60 @@
     <link rel="stylesheet" href="site.css" />
   </head>
   <body>
-    <header class="top">
-      <div class="wrap">
-        <!-- A trail of footprints, for "First Steps". -->
-        <svg class="steps" viewBox="0 0 350 190" aria-hidden="true">
-          <defs>
-            <g id="print">
-              <path d="M-7 2 C-10 -8 -9 -20 0 -20 C8 -20 9 -9 6 2 Z" />
-              <path d="M-6 6 L6 6 C7 15 4 18 0 18 C-5 18 -7 14 -6 6 Z" />
-            </g>
-          </defs>
-          <use href="#print" transform="translate(16 139) rotate(48)" />
-          <use href="#print" transform="translate(68 136) rotate(65)" />
-          <use href="#print" transform="translate(94 94) rotate(62)" />
-          <use href="#print" transform="translate(138 110) rotate(90)" />
-          <use href="#print" transform="translate(174 82) rotate(83)" />
-          <use href="#print" transform="translate(212 108) rotate(94)" />
-          <use href="#print" transform="translate(246 76) rotate(68)" />
-          <use href="#print" transform="translate(293 85) rotate(69)" />
-          <use href="#print" transform="translate(317 39) rotate(48)" />
-        </svg>
-        <p class="site-name">First Steps Herts</p>
-        <h1>What do you need today?</h1>
-        <p class="tagline">New to Hatfield? Find something active to do this week, even if you're a beginner, on a budget or going alone.</p>
-      </div>
+    <!-- Drawings used more than once. Each icon is named after its topic. -->
+    <svg width="0" height="0" class="drawings" aria-hidden="true">
+      <symbol id="print" viewBox="-10 -21 20 40">
+        <path d="M-7 2 C-10 -8 -9 -20 0 -20 C8 -20 9 -9 6 2 Z" />
+        <path d="M-6 6 L6 6 C7 15 4 18 0 18 C-5 18 -7 14 -6 6 Z" />
+      </symbol>
+      <symbol id="icon-start" viewBox="0 0 24 24"><path d="M6 21V4M6 5h11l-2.5 4L17 13H6" /></symbol>
+      <symbol id="icon-free" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-7 7z" /><circle cx="7.5" cy="8.5" r="1.2" /></symbol>
+      <symbol id="icon-people" viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3.5" /><path d="M2 20c0-4 3-6.5 6.5-6.5S15 16 15 20" /><path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M17.5 14c2.7.8 4.5 3 4.5 6" /></symbol>
+      <symbol id="icon-sport" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 8l3.8 2.8-1.5 4.4H9.7l-1.5-4.4zM12 8V3M15.8 10.8l4.9-1.5M14.3 15.2l3 4.1M9.7 15.2l-3 4.1M8.2 10.8L3.3 9.3" /></symbol>
+      <symbol id="icon-gyms" viewBox="0 0 24 24"><path d="M7 6v12M17 6v12M3.5 9v6M20.5 9v6M7 12h10" /></symbol>
+      <symbol id="icon-walks" viewBox="0 0 24 24"><path d="M12 21v-8M12 16l3-2.5M12 3c3.5 0 5 2.5 4.7 4.5C19 8.5 19.5 14 15 14H9C4.5 14 5 8.5 7.3 7.5 7 5.5 8.5 3 12 3z" /></symbol>
+      <symbol id="icon-places" viewBox="0 0 24 24"><path d="M12 21.5c4-4.5 7-8 7-11.5a7 7 0 0 0-14 0c0 3.5 3 7 7 11.5z" /><circle cx="12" cy="10" r="2.5" /></symbol>
+      <symbol id="icon-everything" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></symbol>
+      <symbol id="icon-support" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-5 4v-4H4z" /></symbol>
+      <symbol id="icon-filter" viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9" /><circle cx="15" cy="7" r="2.5" /><circle cx="9" cy="17" r="2.5" /></symbol>
+    </svg>
+
+    <header class="side">
+      <button type="button" class="site-name" data-key="topic:start">
+        <svg class="mark" aria-hidden="true"><use href="#print" /></svg>
+        <svg class="mark" aria-hidden="true"><use href="#print" /></svg>
+        First Steps Herts
+      </button>
+      <p class="side-question" id="side-question">What do you need today?</p>
+      <nav class="topics" id="topics" aria-labelledby="side-question"></nav>
+      <div class="side-support" id="support"></div>
     </header>
 
-    <main class="wrap">
-      <nav class="topics" id="topics" aria-label="What do you need?"></nav>
+    <main>
       <p class="status-line" id="status-line" role="status">Getting the activities…</p>
 
       <div class="results-bar">
         <div id="results-head" aria-live="polite"></div>
-        <button type="button" class="filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filters">Filter</button>
+        <button type="button" class="filter-toggle" id="filter-toggle" aria-haspopup="dialog"></button>
       </div>
-      <div class="filters" id="filters"></div>
-      <div id="content" class="grid"></div>
-    </main>
+      <div id="filter-place"><div class="filters" id="filters"></div></div>
+      <div id="content" class="list"></div>
 
-    <footer class="bottom">
-      <div class="wrap">
-        <div id="support"></div>
+      <footer>
         <p>Made by a student, for students who are new here. The posts come from
         other students' WordPress projects. We wrote some titles and summaries and
         the place descriptions, and posts whose text we changed start with a "Note
         from this site".</p>
-      </div>
-    </footer>
+      </footer>
+    </main>
 
     <dialog class="place-window" id="place-window" aria-labelledby="place-name"></dialog>
+
+    <!-- Phones only: the filters move in here while the sheet is open. -->
+    <dialog class="sheet" id="sheet" aria-label="Filters">
+      <div id="sheet-body"></div>
+      <button type="button" class="main-button" id="sheet-done"></button>
+    </dialog>
 
     <script src="site.js"></script>
   </body>

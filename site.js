@@ -59,7 +59,10 @@ function findCards(choice) {
         JOIN labels l ON l.label_id = x.label_id
         WHERE m.card_id = c.card_id
         ORDER BY l.kind, l.sort_order
-      )) AS labels
+      )) AS labels,
+      (SELECT GROUP_CONCAT(DISTINCT x.topic_id) FROM card_posts m
+        JOIN post_topics x ON x.site_id = m.site_id AND x.post_id = m.post_id
+        WHERE m.card_id = c.card_id) AS topics
     FROM card_posts c
     JOIN posts p ON p.site_id = c.site_id AND p.id = c.post_id
     JOIN sites s ON s.site_id = p.site_id
@@ -91,26 +94,28 @@ function withFilter(kind, value) {
 }
 
 function choose(choice) {
+  const newTopic = choice.topic !== undefined && choice.topic !== state.topic;
   Object.assign(state, choice);
   render();
+  if (newTopic) window.scrollTo(0, 0);
 }
 
-function choiceButton({ key, name, count, active, className }) {
-  return `<button type="button" class="${className} ${active ? 'active' : ''}"
-    data-key="${Loader.escapeHtml(key)}" aria-pressed="${active}"
-    ${count === 0 && !active ? 'disabled' : ''}>${Loader.escapeHtml(name)} <span class="count">(${count})</span></button>`;
+function icon(name) {
+  return `<svg class="icon" aria-hidden="true"><use href="#icon-${Loader.escapeHtml(name)}" /></svg>`;
 }
 
 function renderTopics() {
   const topics = query('SELECT topic_id, name FROM topics WHERE in_menu = 1 ORDER BY sort_order');
   topics.push({ topic_id: null, name: 'Everything' });
-  document.getElementById('topics').innerHTML = topics.map((t) => choiceButton({
-    className: 'topic',
-    key: `topic:${t.topic_id || ''}`,
-    name: t.name,
-    count: countCards(topicChoice(t.topic_id)),
-    active: state.topic === t.topic_id,
-  })).join('');
+  document.getElementById('topics').innerHTML = topics.map((t) => {
+    const count = countCards(topicChoice(t.topic_id));
+    const active = state.topic === t.topic_id;
+    return `<button type="button" class="topic ${active ? 'active' : ''}" aria-pressed="${active}"
+      data-key="topic:${t.topic_id || ''}" ${count === 0 && !active ? 'disabled' : ''}>
+      ${icon(t.topic_id || 'everything')} ${Loader.escapeHtml(t.name)}
+      <span class="count">${count}</span>
+    </button>`;
+  }).join('');
 }
 
 // Filters stay on when the topic changes, except on "Start here".
@@ -120,33 +125,54 @@ function topicChoice(topic) {
     : { topic, need: state.need, town: state.town };
 }
 
+// Three yes-or-no filters, then one list of towns.
 function renderFilters() {
-  const rows = [['need', 'Show only'], ['town', 'Where']];
-  document.getElementById('filters').innerHTML = rows.map(([kind, heading]) => {
-    const labels = query('SELECT label_id, name FROM labels WHERE kind = ? ORDER BY sort_order', [kind]);
-    return `<div class="filter-group" role="group" aria-label="${heading}">
-      <span class="filter-label">${heading}</span>
-      ${labels.map((l) => choiceButton({
-        key: `${kind}:${l.label_id}`,
-        name: l.name,
-        count: countCards(withFilter(kind, l.label_id)),
-        active: state[kind] === l.label_id,
-        className: 'filter',
-      })).join('')}
-    </div>`;
-  }).join('');
+  const labels = (kind) => query(
+    'SELECT label_id, name FROM labels WHERE kind = ? ORDER BY sort_order', [kind]
+  ).map((l) => ({ ...l, count: countCards(withFilter(kind, l.label_id)), active: state[kind] === l.label_id }));
+
+  document.getElementById('filters').innerHTML = `
+    ${labels('need').map((l) => `<button type="button" class="filter ${l.active ? 'active' : ''}"
+      aria-pressed="${l.active}" data-key="need:${l.label_id}" data-count="${l.count}"
+      ${l.count === 0 && !l.active ? 'disabled' : ''}>${Loader.escapeHtml(l.name)}</button>`).join('')}
+    <select class="town ${state.town ? 'active' : ''}" data-key="town:" aria-label="Where">
+      <option value="">Any town</option>
+      ${labels('town').map((l) => `<option value="${l.label_id}" ${l.active ? 'selected' : ''}
+        ${l.count === 0 && !l.active ? 'disabled' : ''}>${Loader.escapeHtml(l.name)} (${l.count})</option>`).join('')}
+    </select>
+    ${state.need || state.town ? '<button type="button" class="link-button" data-key="clear:">Clear filters</button>' : ''}
+  `;
 }
 
 function renderHead(count) {
+  const onStart = state.topic === 'start';
+  document.body.classList.toggle('on-start', onStart);
+  if (onStart) {
+    document.getElementById('results-head').innerHTML = `
+      <div class="welcome">
+        <svg class="trail" viewBox="0 0 350 190" aria-hidden="true">
+          <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(16 139) rotate(48)" />
+          <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(68 136) rotate(65)" />
+          <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(94 94) rotate(62)" />
+          <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(138 110) rotate(90)" />
+          <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(174 82) rotate(83)" />
+          <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(212 108) rotate(94)" />
+          <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(246 76) rotate(68)" />
+          <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(293 85) rotate(69)" />
+          <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(317 39) rotate(48)" />
+        </svg>
+        <h1>New to Hatfield?</h1>
+        <p>Find something active to do this week, even if you're a beginner, on a budget or going alone.</p>
+      </div>
+    `;
+    return;
+  }
   const topic = state.topic
     ? query('SELECT name, description FROM topics WHERE topic_id = ?', [state.topic])[0]
-    : { name: 'Everything', description: '' };
-  const chosen = [state.need, state.town].filter(Boolean)
-    .map((id) => query('SELECT name FROM labels WHERE label_id = ?', [id])[0].name);
+    : { name: 'Everything', description: 'All the places and activities on this site.' };
   document.getElementById('results-head').innerHTML = `
-    <h2>${Loader.escapeHtml([topic.name, ...chosen].join(' + '))}</h2>
-    <p>${Loader.escapeHtml(topic.description)} ${count} ${count === 1 ? 'result' : 'results'}.</p>
-    ${chosen.length ? '<button type="button" class="link-button" data-key="clear:">Clear filters</button>' : ''}
+    <h1>${Loader.escapeHtml(topic.name)}</h1>
+    <p>${Loader.escapeHtml(topic.description)} ${count} to choose from.</p>
   `;
 }
 
@@ -189,41 +215,39 @@ function factsHtml(labels) {
   return `<p class="facts">${names.includes('Free') ? '<b>Free</b> ' : ''}${Loader.escapeHtml(rest.join(', '))}</p>`;
 }
 
-function cardHtml({ image, labels, title, body, first }) {
-  return `
-    <article class="card ${image ? '' : 'note'} ${first ? 'first' : ''}">
-      ${image ? `<img src="${Loader.escapeHtml(image)}" alt="" loading="lazy" />` : ''}
-      ${first ? '<p>If you only try one thing this week, try this:</p>' : ''}
-      <h2>${Loader.escapeHtml(title || '(untitled)')}</h2>
-      ${factsHtml(labels)}
-      ${body}
-    </article>
-  `;
+// Cards without a photo get the icon of the topic that describes them best.
+function thumbHtml(image, topics) {
+  if (image) return `<img class="thumb" src="${Loader.escapeHtml(image)}" alt="" loading="lazy" />`;
+  const mine = (topics || '').split(',');
+  const best = ['support', 'walks', 'gyms', 'sport', 'people', 'free'].find((t) => mine.includes(t)) || 'free';
+  return `<div class="thumb ${best}">${icon(best)}</div>`;
 }
 
 function postCard(row, first) {
-  return cardHtml({
-    image: firstImageSrc(row.content),
-    labels: row.labels,
-    title: row.title,
-    first,
-    body: `<p>${Loader.escapeHtml(describe(row, row.content))}</p>${sourceLine(row)}`,
-  });
+  return `<article class="card ${first ? 'first' : ''}">
+    ${thumbHtml(firstImageSrc(row.content), row.topics)}
+    <div>
+      ${first ? '<p>If you only try one thing this week, try this:</p>' : ''}
+      <h2>${Loader.escapeHtml(row.title || '(untitled)')}</h2>
+      ${factsHtml(row.labels)}
+      <p class="about">${Loader.escapeHtml(describe(row, row.content))}</p>
+      ${sourceLine(row)}
+    </div>
+  </article>`;
 }
 
 function placeCard(row) {
   const inside = findGuides(row.place_id).filter((g) => !g.own_card);
-  return cardHtml({
-    image: row.photo,
-    labels: row.labels,
-    title: row.place_name,
-    body: `
-      <p>${Loader.escapeHtml(row.summary)}</p>
-      <button type="button" class="main-button open-place" data-key="place:${Loader.escapeHtml(row.place_id)}"
-        aria-haspopup="dialog" aria-label="See ${inside.length} guides to ${Loader.escapeHtml(row.place_name)}">See ${inside.length} guides</button>
-      ${row.credit ? `<p class="source">Photo: ${Loader.escapeHtml(row.credit)}</p>` : ''}
-    `,
-  });
+  return `<article class="card">
+    ${thumbHtml(row.photo, row.topics)}
+    <div>
+      <h2><button type="button" class="open-place" aria-haspopup="dialog"
+        data-key="place:${Loader.escapeHtml(row.place_id)}">${Loader.escapeHtml(row.place_name)}</button></h2>
+      ${factsHtml(row.labels)}
+      <p class="about">${Loader.escapeHtml(row.summary)}</p>
+      <p class="more">See ${inside.length} guides</p>
+    </div>
+  </article>`;
 }
 
 function guideHtml(guide) {
@@ -267,16 +291,26 @@ function renderCards() {
   renderHead(rows.length);
   document.getElementById('content').innerHTML = rows
     .map((row) => (row.place_id ? placeCard(row) : postCard(row, state.topic === 'start' && row === rows[0]))).join('');
+  renderFilterToggle(rows.length);
 }
 
-// On a phone the filters are behind a button, which says how many are on.
-function renderFilterToggle() {
+// On a phone the filters open in a sheet. The button says how many are on.
+function renderFilterToggle(count) {
   const on = [state.need, state.town].filter(Boolean).length;
-  const open = document.getElementById('filters').classList.contains('open');
   const button = document.getElementById('filter-toggle');
-  button.setAttribute('aria-expanded', open);
-  button.textContent = open ? 'Done' : `Filter${on ? ` (${on} on)` : ''}`;
+  button.classList.toggle('on', on > 0);
+  button.innerHTML = `${icon('filter')} Filter${on ? ` (${on})` : ''}`;
+  document.getElementById('sheet-done').textContent = `Show ${count} ${count === 1 ? 'result' : 'results'}`;
 }
+
+function openSheet() {
+  document.getElementById('sheet-body').append(document.getElementById('filters'));
+  document.getElementById('sheet').showModal();
+}
+
+document.getElementById('sheet').addEventListener('close', () => {
+  document.getElementById('filter-place').append(document.getElementById('filters'));
+});
 
 // Keeps the chosen topic in view when the row has to be swiped.
 function showActiveTopic() {
@@ -292,8 +326,8 @@ function render() {
   renderTopics();
   renderFilters();
   renderCards();
-  renderFilterToggle();
   const again = focused && (document.querySelector(`[data-key="${focused}"]`)
+    || document.querySelector('#sheet[open] #sheet-done')
     || document.querySelector('#topics .active'));
   if (again) again.focus({ preventScroll: true });
   showActiveTopic();
@@ -301,16 +335,14 @@ function render() {
 
 document.addEventListener('click', (event) => {
   // A click on the dark area around the window closes it.
-  if (event.target.id === 'place-window') event.target.close();
-  if (event.target.id === 'filter-toggle') {
-    document.getElementById('filters').classList.toggle('open');
-    renderFilterToggle();
-  }
+  if (event.target.matches('dialog')) event.target.close();
+  if (event.target.closest('#filter-toggle')) openSheet();
+  if (event.target.id === 'sheet-done') document.getElementById('sheet').close();
   const button = event.target.closest('button[data-key]');
   if (!button) return;
   const [kind, value] = button.dataset.key.split(':');
   if (kind === 'topic') choose(topicChoice(value || null));
-  if (kind === 'need' || kind === 'town') {
+  if (kind === 'need') {
     choose(withFilter(kind, state[kind] === value ? null : value));
   }
   if (kind === 'place') openPlace(value);
@@ -318,8 +350,11 @@ document.addEventListener('click', (event) => {
   if (kind === 'clear') choose({ need: null, town: null });
   if (kind === 'support') {
     choose({ topic: value, need: null, town: null });
-    document.getElementById('results-head').scrollIntoView();
   }
+});
+
+document.addEventListener('change', (event) => {
+  if (event.target.matches('.town')) choose(withFilter('town', event.target.value || null));
 });
 
 async function startApp() {
