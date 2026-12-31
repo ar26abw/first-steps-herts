@@ -450,3 +450,15 @@ INSERT OR IGNORE INTO post_labels (site_id, post_id, label_id) VALUES
   ('site3', 285, 'welwyn'), ('site3', 303, 'welwyn'),
   ('site2', 66, 'st-albans'), ('site3', 287, 'st-albans'),
   ('site3', 283, 'hertford');
+
+-- 6.7 Everything labelled free also belongs under "Free & low cost". Free walks,
+-- runs and parks were only under "Walks & parks", so someone looking for free
+-- things missed them. Support services are free too, but keep their own link.
+INSERT OR IGNORE INTO post_topics (site_id, post_id, topic_id)
+SELECT l.site_id, l.post_id, 'free'
+FROM post_labels l
+WHERE l.label_id = 'free'
+  AND NOT EXISTS (
+    SELECT 1 FROM post_topics t
+    WHERE t.site_id = l.site_id AND t.post_id = l.post_id AND t.topic_id = 'support'
+  );
