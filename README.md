@@ -38,5 +38,6 @@ site5/images/
 | `persona.md` | Who the site is for and what they need |
 | `curation.sql` | Chooses and organises the content |
 | `site.html` | The website |
-| `starter.css` | Styling supplied with the starter |
+| `site.css` | How the site looks |
+| `site.js` | Runs the SQL queries and shows the results |
 | `sandbox.html` | Supplied tool for trying out SQL queries |

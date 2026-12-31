@@ -42,7 +42,7 @@ In `<head>`, the page sets its title and mobile viewport, then loads:
 - `sql.js`, which lets JavaScript run a SQLite database in the browser.
 - The hosted `Loader` helper, which prepares the database and provides small
   display helpers.
-- `starter.css`, which contains the main visual styles.
+- `site.css`, which contains the visual styles.
 
 The `<body>` contains a few named placeholders:
 
@@ -52,8 +52,8 @@ The `<body>` contains a few named placeholders:
 <div id="content" class="grid"></div>
 ```
 
-JavaScript finds these elements by their `id` and fills them in. The extra
-`<style>` block in the page adds image-specific rules on top of `starter.css`.
+JavaScript finds these elements by their `id` and fills them in. The
+script itself is in `site.js`.
 
 # Preparing the data
 
