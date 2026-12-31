@@ -158,6 +158,11 @@ button:disabled {
   line-height: 1.2;
 }
 
+/* Only phones need this button. Wider screens always show the filters. */
+.filter-toggle {
+  display: none;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -389,7 +394,81 @@ html:has(dialog[open]) {
   }
 }
 
+/* Phones: activities should be visible before any scrolling. */
 @media (max-width: 760px) {
+  /* One row to swipe. It runs to the screen edge, so the last button is cut
+     off and it is clear that there are more. */
+  .topics {
+    flex-wrap: nowrap;
+    margin: 0 -20px;
+    overflow-x: auto;
+    padding: 16px 20px 6px;
+    scrollbar-width: none;
+  }
+
+  .topics::-webkit-scrollbar {
+    display: none;
+  }
+
+  .topic {
+    flex: none;
+  }
+
+  .results-bar {
+    align-items: flex-start;
+    display: flex;
+    gap: 14px;
+    justify-content: space-between;
+    margin: 14px 0 12px;
+  }
+
+  .results-bar h2 {
+    font-size: 1.45rem;
+  }
+
+  .filter-toggle {
+    background: none;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    display: block;
+    flex: none;
+    font-weight: bold;
+    min-height: 44px;
+    padding: 6px 14px;
+  }
+
+  .filter-toggle[aria-expanded="true"] {
+    background: var(--ink);
+    color: white;
+  }
+
+  .filters {
+    display: none;
+  }
+
+  .filters.open {
+    background: var(--yellow-pale);
+    border-radius: 12px;
+    display: grid;
+    padding: 14px;
+  }
+
+  .filter {
+    background: var(--page);
+    min-height: 44px;
+  }
+
+  .filter-label {
+    width: 100%;
+  }
+
+  .card.first {
+    padding: 16px 18px;
+  }
+
+  .card.first h2 {
+    font-size: 1.4rem;
+  }
   .top h1 {
     font-size: 2.1rem;
     margin: 12px 0 6px;

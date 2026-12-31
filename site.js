@@ -269,20 +269,43 @@ function renderCards() {
     .map((row) => (row.place_id ? placeCard(row) : postCard(row, state.topic === 'start' && row === rows[0]))).join('');
 }
 
+// On a phone the filters are behind a button, which says how many are on.
+function renderFilterToggle() {
+  const on = [state.need, state.town].filter(Boolean).length;
+  const open = document.getElementById('filters').classList.contains('open');
+  const button = document.getElementById('filter-toggle');
+  button.setAttribute('aria-expanded', open);
+  button.textContent = open ? 'Done' : `Filter${on ? ` (${on} on)` : ''}`;
+}
+
+// Keeps the chosen topic in view when the row has to be swiped.
+function showActiveTopic() {
+  const row = document.getElementById('topics');
+  const active = row.querySelector('.active');
+  if (!active || row.scrollWidth <= row.clientWidth) return;
+  row.scrollLeft = active.offsetLeft - row.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+}
+
 function render() {
   // The buttons are redrawn, so put keyboard focus back where it was.
   const focused = document.activeElement && document.activeElement.dataset.key;
   renderTopics();
   renderFilters();
   renderCards();
+  renderFilterToggle();
   const again = focused && (document.querySelector(`[data-key="${focused}"]`)
     || document.querySelector('#topics .active'));
-  if (again) again.focus();
+  if (again) again.focus({ preventScroll: true });
+  showActiveTopic();
 }
 
 document.addEventListener('click', (event) => {
   // A click on the dark area around the window closes it.
   if (event.target.id === 'place-window') event.target.close();
+  if (event.target.id === 'filter-toggle') {
+    document.getElementById('filters').classList.toggle('open');
+    renderFilterToggle();
+  }
   const button = event.target.closest('button[data-key]');
   if (!button) return;
   const [kind, value] = button.dataset.key.split(':');
