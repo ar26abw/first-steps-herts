@@ -73,6 +73,53 @@
       .label {
         cursor: default;
       }
+
+      /* An open place takes the whole row, so its guides are easy to read. */
+      .place:has(details[open]) {
+        grid-column: 1 / -1;
+      }
+
+      .place:has(details[open]) img {
+        max-width: 360px;
+      }
+
+      .place summary {
+        color: var(--blue);
+        cursor: pointer;
+        font-weight: bold;
+      }
+
+      .place summary:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 2px;
+      }
+
+      .guides {
+        list-style: none;
+        margin: 12px 0 0;
+        padding: 0;
+      }
+
+      .guides li {
+        border-top: 1px solid var(--border);
+        padding: 12px 0;
+      }
+
+      .guides h3,
+      .guides p {
+        margin: 0 0 4px;
+      }
+
+      .site-note {
+        background: var(--amber-soft);
+        border-left: 4px solid var(--amber);
+        padding: 8px 12px;
+      }
+
+      .also {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
     </style>
   </head>
   <body>
@@ -91,7 +138,7 @@
 
       <footer class="meta">
         Posts come from student WordPress projects. We wrote some titles and
-        summaries, and posts whose text we changed start with a "Note from this site".
+        summaries and the place descriptions, and posts whose text we changed start with a "Note from this site".
       </footer>
     </main>
 
@@ -121,50 +168,64 @@
         return rowsToObjects(state.db.exec(sql, params));
       }
 
-      // Turns a choice into SQL conditions. Each filter that is set must match,
-      // so "Walks & parks" + "Free" + "Hatfield" narrows the list three times.
+      // A card is one post, or one place with several posts inside. Each filter
+      // that is set must match a post in the card, so "Walks & parks" + "Free" +
+      // "Hatfield" narrows the list three times.
       function buildWhere({ topic, need, town }) {
-        const clauses = ['p.isPublic = 1'];
+        const clauses = ['1 = 1'];
         const params = [];
-        if (topic) {
-          clauses.push(`EXISTS (
-            SELECT 1 FROM post_topics pt
-            WHERE pt.site_id = p.site_id AND pt.post_id = p.id AND pt.topic_id = ?
+        const addFilter = (table, column, value) => {
+          clauses.push(`c.card_id IN (
+            SELECT m.card_id FROM card_posts m
+            JOIN ${table} x ON x.site_id = m.site_id AND x.post_id = m.post_id
+            WHERE x.${column} = ?
           )`);
-          params.push(topic);
-        }
-        [need, town].filter(Boolean).forEach((label) => {
-          clauses.push(`EXISTS (
-            SELECT 1 FROM post_labels pl
-            WHERE pl.site_id = p.site_id AND pl.post_id = p.id AND pl.label_id = ?
-          )`);
-          params.push(label);
-        });
+          params.push(value);
+        };
+        if (topic) addFilter('post_topics', 'topic_id', topic);
+        if (need) addFilter('post_labels', 'label_id', need);
+        if (town) addFilter('post_labels', 'label_id', town);
         return { where: clauses.join(' AND '), params };
       }
 
-      function countPosts(choice) {
+      function countCards(choice) {
         const { where, params } = buildWhere(choice);
-        return query(`SELECT COUNT(*) AS n FROM posts p WHERE ${where}`, params)[0].n;
+        return query(`SELECT COUNT(DISTINCT c.card_id) AS n FROM card_posts c WHERE ${where}`, params)[0].n;
       }
 
-      function findPosts(choice) {
+      function findCards(choice) {
         const { where, params } = buildWhere(choice);
         return query(`
-          SELECT p.site_id, p.id, p.title, p.date, p.excerpt, p.content, s.title AS site_title,
+          SELECT c.card_id, c.place_id, pl.name AS place_name, pl.summary, pl.photo, pl.credit,
+            p.title, p.date, p.excerpt, p.content, s.title AS site_title,
             (SELECT GROUP_CONCAT(name, '|') FROM (
-              SELECT l.name FROM post_labels pl
-              JOIN labels l ON l.label_id = pl.label_id
-              WHERE pl.site_id = p.site_id AND pl.post_id = p.id
+              SELECT DISTINCT l.name, l.kind, l.sort_order FROM card_posts m
+              JOIN post_labels x ON x.site_id = m.site_id AND x.post_id = m.post_id
+              JOIN labels l ON l.label_id = x.label_id
+              WHERE m.card_id = c.card_id
               ORDER BY l.kind, l.sort_order
             )) AS labels
-          FROM posts p
+          FROM card_posts c
+          JOIN posts p ON p.site_id = c.site_id AND p.id = c.post_id
           JOIN sites s ON s.site_id = p.site_id
+          LEFT JOIN places pl ON pl.place_id = c.place_id
           LEFT JOIN post_topics o
-            ON o.site_id = p.site_id AND o.post_id = p.id AND o.topic_id = ?
+            ON o.site_id = c.site_id AND o.post_id = c.post_id AND o.topic_id = ?
           WHERE ${where}
-          ORDER BY COALESCE(o.position, 999), p.date DESC
+          GROUP BY c.card_id
+          ORDER BY COALESCE(MIN(o.position), 999), c.place_id IS NULL, pl.sort_order, p.date DESC
         `, [choice.topic, ...params]);
+      }
+
+      function findGuides(placeId) {
+        return query(`
+          SELECT pp.own_card, p.title, p.date, p.excerpt, p.content, s.title AS site_title
+          FROM post_places pp
+          JOIN posts p ON p.site_id = pp.site_id AND p.id = pp.post_id
+          JOIN sites s ON s.site_id = p.site_id
+          WHERE pp.place_id = ? AND p.isPublic = 1
+          ORDER BY pp.own_card, pp.position
+        `, [placeId]);
       }
 
       // "Start here" is a short list, so filtering it would leave almost nothing.
@@ -187,11 +248,11 @@
 
       function renderTopics() {
         const topics = query('SELECT topic_id, name FROM topics WHERE in_menu = 1 ORDER BY sort_order');
-        topics.push({ topic_id: null, name: 'All posts' });
+        topics.push({ topic_id: null, name: 'Everything' });
         document.getElementById('topics').innerHTML = topics.map((t) => pill({
           key: `topic:${t.topic_id || ''}`,
           name: t.name,
-          count: countPosts(topicChoice(t.topic_id)),
+          count: countCards(topicChoice(t.topic_id)),
           active: state.topic === t.topic_id,
         })).join('');
       }
@@ -212,7 +273,7 @@
             ${labels.map((l) => pill({
               key: `${kind}:${l.label_id}`,
               name: l.name,
-              count: countPosts(withFilter(kind, l.label_id)),
+              count: countCards(withFilter(kind, l.label_id)),
               active: state[kind] === l.label_id,
               className: 'tag',
             })).join('')}
@@ -223,12 +284,12 @@
       function renderHead(count) {
         const topic = state.topic
           ? query('SELECT name, description FROM topics WHERE topic_id = ?', [state.topic])[0]
-          : { name: 'All posts', description: '' };
+          : { name: 'Everything', description: '' };
         const chosen = [state.need, state.town].filter(Boolean)
           .map((id) => query('SELECT name FROM labels WHERE label_id = ?', [id])[0].name);
         document.getElementById('results-head').innerHTML = `
           <h2>${Loader.escapeHtml([topic.name, ...chosen].join(' + '))}</h2>
-          <p>${Loader.escapeHtml(topic.description)} ${count} ${count === 1 ? 'post' : 'posts'}.</p>
+          <p>${Loader.escapeHtml(topic.description)} ${count} ${count === 1 ? 'result' : 'results'}.</p>
           ${chosen.length ? '<button type="button" class="link-button" data-key="clear:">Clear filters</button>' : ''}
         `;
       }
@@ -240,26 +301,85 @@
           data-key="support:${Loader.escapeHtml(t.topic_id)}">${Loader.escapeHtml(t.name)}</button>`).join(' ');
       }
 
-      function renderPosts() {
-        const rows = findPosts(state);
-        renderHead(rows.length);
-        document.getElementById('content').innerHTML = rows.map((row) => {
-          const image = firstImageSrc(row.content);
-          const description = row.excerpt && row.excerpt.trim()
-            ? row.excerpt
-            : (row.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
-          const labels = row.labels ? row.labels.split('|') : [];
+      // A post whose text we changed starts with a note, which we show in full.
+      function splitNote(content) {
+        const match = (content || '').match(/^\s*<p class="site-note">(.*?)<\/p>/s);
+        return {
+          note: match ? toText(match[1]) : '',
+          rest: match ? content.slice(match[0].length) : content,
+        };
+      }
 
-          return `
-            <article class="card">
-              ${image ? `<img src="${Loader.escapeHtml(image)}" alt="" loading="lazy" />` : ''}
-              <div class="badges">${labels.map((l) => `<span class="pill tag label">${Loader.escapeHtml(l)}</span>`).join(' ')}</div>
-              <h2>${Loader.escapeHtml(row.title || '(untitled)')}</h2>
-              <div class="meta">From ${Loader.escapeHtml(row.site_title)}, ${Loader.escapeHtml(Loader.formatDate(row.date))}</div>
-              <p>${Loader.escapeHtml(description)}</p>
-            </article>
-          `;
-        }).join('');
+      function toText(html) {
+        return (html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+
+      function describe(row, content) {
+        if (row.excerpt && row.excerpt.trim()) return row.excerpt;
+        const text = toText(content);
+        // Stop at the last whole word, so a card never ends in half a word.
+        return text.length <= 160 ? text : `${text.slice(0, 160).replace(/[.,;:]?\s+\S*$/, '')}…`;
+      }
+
+      function sourceLine(row) {
+        return `<div class="meta">From ${Loader.escapeHtml(row.site_title)}, ${Loader.escapeHtml(Loader.formatDate(row.date))}</div>`;
+      }
+
+      function cardHtml({ image, credit, labels, title, body, className = '' }) {
+        return `
+          <article class="card ${className}">
+            ${image ? `<img src="${Loader.escapeHtml(image)}" alt="" loading="lazy" />` : ''}
+            ${credit ? `<div class="meta">Photo: ${Loader.escapeHtml(credit)}</div>` : ''}
+            <div class="badges">${(labels ? labels.split('|') : []).map((l) => `<span class="pill tag label">${Loader.escapeHtml(l)}</span>`).join(' ')}</div>
+            <h2>${Loader.escapeHtml(title || '(untitled)')}</h2>
+            ${body}
+          </article>
+        `;
+      }
+
+      function postCard(row) {
+        return cardHtml({
+          image: firstImageSrc(row.content),
+          labels: row.labels,
+          title: row.title,
+          body: `${sourceLine(row)}<p>${Loader.escapeHtml(describe(row, row.content))}</p>`,
+        });
+      }
+
+      function placeCard(row) {
+        const guides = findGuides(row.place_id);
+        const inside = guides.filter((g) => !g.own_card);
+        const shared = guides.filter((g) => g.own_card);
+        return cardHtml({
+          image: row.photo,
+          credit: row.credit,
+          labels: row.labels,
+          title: row.place_name,
+          className: 'place',
+          body: `
+            <p>${Loader.escapeHtml(row.summary)}</p>
+            <details>
+              <summary>${inside.length} guides to this place</summary>
+              <ul class="guides">${inside.map((g) => {
+                const { note, rest } = splitNote(g.content);
+                return `<li>
+                  <h3>${Loader.escapeHtml(g.title)}</h3>
+                  ${sourceLine(g)}
+                  ${note ? `<p class="site-note">${Loader.escapeHtml(note)}</p>` : ''}
+                  <p>${Loader.escapeHtml(describe(g, rest))}</p>
+                </li>`;
+              }).join('')}</ul>
+              ${shared.length ? `<p class="also">Also covered in: ${shared.map((g) => Loader.escapeHtml(g.title)).join('; ')}.</p>` : ''}
+            </details>
+          `,
+        });
+      }
+
+      function renderCards() {
+        const rows = findCards(state);
+        renderHead(rows.length);
+        document.getElementById('content').innerHTML = rows
+          .map((row) => (row.place_id ? placeCard(row) : postCard(row))).join('');
       }
 
       function render() {
@@ -267,7 +387,7 @@
         const focused = document.activeElement && document.activeElement.dataset.key;
         renderTopics();
         renderFilters();
-        renderPosts();
+        renderCards();
         const again = focused && (document.querySelector(`[data-key="${focused}"]`)
           || document.querySelector('#topics .active'));
         if (again) again.focus();
