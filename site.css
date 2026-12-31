@@ -1,233 +1,291 @@
-/* site.css: started from the supplied starter.css. */
+/* site.css: how First Steps Herts looks.
+
+   Aayaz is new and a bit nervous, so the page should feel like a friendly note
+   from another student. One loud thing: the yellow header. The rest is plain. */
 
 :root {
-  --bg: #f4f7f1;
-  --panel: #ffffff;
-  --text: #1f2937;
-  --muted: #6b7280;
-  --border: #dfe7d7;
-  --green: #2f7d4a;
-  --green-soft: #eaf5ee;
-  --blue: #1d4ed8;
-  --blue-soft: #e0ebff;
-  --amber: #b45309;
-  --amber-soft: #fef3c7;
+  --page: #ffffff;
+  --ink: #1c2b20;
+  --quiet: #55635a;
+  --line: #d5ddd3;
+  --green: #1f7a3d;
+  --green-edge: #12532a;
+  --green-pale: #edf5e9;
+  --yellow: #ffc93c;
+  --yellow-edge: #e0a100;
+  --yellow-pale: #fff3c9;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: "Atkinson Hyperlegible", Verdana, sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.5;
   margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  line-height: 1.6;
 }
 
-main {
-  max-width: 1100px;
-  margin: 32px auto;
-  padding: 0 20px 40px;
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
 }
 
-h1 {
-  margin: 0 0 12px;
-  font-size: 2.1rem;
-}
-
-.subtitle {
-  color: var(--muted);
-  margin-bottom: 10px;
-}
-
-.status-line {
-  color: var(--muted);
-  font-size: 0.9rem;
-  margin-bottom: 22px;
-}
-
-.status-line.error {
-  color: #b91c1c;
-}
-
-/* Card: a single content block (e.g. one post/page). */
-.card {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 22px 24px;
-  margin-bottom: 20px;
-}
-
-.card h2 {
-  margin: 0 0 6px;
-  font-size: 1.3rem;
-}
-
-.card .meta {
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin-bottom: 12px;
-}
-
-/* Grid: lay several cards out side by side. */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
-}
-
-/* Pill: small rounded label/button, e.g. for filters or tags. */
-.pill {
-  display: inline-block;
-  border: 1px solid var(--border);
-  background: var(--green-soft);
-  color: var(--green);
-  border-radius: 999px;
-  padding: 6px 10px;
-  text-decoration: none;
-  font-size: 0.9rem;
+button {
+  color: inherit;
   cursor: pointer;
+  font: inherit;
 }
 
-.pill.active {
-  background: var(--green);
-  color: white;
-  border-color: var(--green);
-}
-
-.pill.tag {
-  background: var(--blue-soft);
-  color: var(--blue);
-  border-color: #bfd4ff;
-}
-
-.pill.tag.active {
-  background: var(--blue);
-  color: white;
-  border-color: var(--blue);
-}
-
-.pill.site {
-  background: var(--amber-soft);
-  color: var(--amber);
-  border-color: #fcd9a3;
-}
-
-.pill.site.active {
-  background: var(--amber);
-  color: white;
-  border-color: var(--amber);
-}
-
-.pill-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.card img {
-  display: block;
-  width: 100%;
-  max-height: 200px;
-  object-fit: cover;
-  border-radius: 8px;
-  margin-bottom: 12px;
-}
-
-.card .badges {
-  margin-bottom: 8px;
-}
-
-/* Filters are real buttons, so they work with a keyboard. */
-button.pill {
-  font-family: inherit;
-  line-height: 1.4;
-}
-
-button.pill:focus-visible,
-.link-button:focus-visible {
-  outline: 3px solid var(--blue);
+:focus-visible {
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
-button.pill:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.wrap {
+  margin: 0 auto;
+  max-width: 1080px;
+  padding: 0 20px;
 }
 
-.topics .pill {
-  font-size: 1.05rem;
+
+/* Header */
+
+.top {
+  background: var(--yellow);
+  overflow: hidden;
+}
+
+.top .wrap {
+  padding-bottom: 34px;
+  padding-top: 20px;
+  position: relative;
+}
+
+.site-name {
   font-weight: bold;
-  padding: 10px 16px;
 }
 
-.filter-label {
-  align-self: center;
-  color: var(--muted);
-  font-size: 0.9rem;
-  min-width: 3.5rem;
+.top h1 {
+  font-size: 3.2rem;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  margin: 26px 0 10px;
 }
 
-.results-head {
-  margin: 22px 0 16px;
+.tagline {
+  max-width: 34em;
 }
 
-.results-head h2,
-.results-head p {
-  margin: 0;
+.steps {
+  fill: var(--yellow-edge);
+  position: absolute;
+  right: 10px;
+  top: 14px;
+  width: 270px;
+}
+
+
+/* Buttons: a solid bottom edge that goes down when pressed */
+
+.topic,
+.main-button {
+  background: var(--page);
+  border: 2px solid var(--line);
+  border-bottom-width: 5px;
+  border-radius: 12px;
+  font-weight: bold;
+  padding: 8px 14px;
+}
+
+.topic:active,
+.main-button:active {
+  border-bottom-width: 2px;
+  transform: translateY(3px);
+}
+
+.topic.active,
+.main-button {
+  background: var(--green);
+  border-color: var(--green-edge);
+  color: white;
+}
+
+.count {
+  font-weight: normal;
+}
+
+button:disabled {
+  color: var(--quiet);
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .link-button {
   background: none;
   border: 0;
-  color: var(--blue);
-  cursor: pointer;
-  font: inherit;
-  padding: 4px 0;
+  color: var(--green);
+  padding: 6px 0;
   text-decoration: underline;
 }
 
-.label {
-  cursor: default;
+
+/* Topics and filters */
+
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 24px 0 4px;
 }
 
-.open-place {
-  background: var(--green);
-  border: 0;
-  border-radius: 999px;
+.results-bar {
+  margin: 26px 0 12px;
+}
+
+.results-bar h2 {
+  font-size: 1.7rem;
+  line-height: 1.2;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 34px;
+  margin-bottom: 22px;
+}
+
+.filter-group {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-label {
+  margin-right: 4px;
+}
+
+.filter {
+  background: none;
+  border: 1px solid var(--quiet);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+
+.filter.active {
+  background: var(--ink);
+  border-color: var(--ink);
   color: white;
-  cursor: pointer;
-  font: inherit;
+}
+
+
+/* Status: only shown while loading or when something goes wrong */
+
+.status-line {
+  padding: 24px 0;
+}
+
+.status-line.error {
+  color: #a3211b;
   font-weight: bold;
-  padding: 8px 16px;
 }
 
-.open-place:focus-visible,
-.close:focus-visible {
-  outline: 3px solid var(--blue);
-  outline-offset: 2px;
+
+/* Cards */
+
+.grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
 }
 
-/* A place opens over the page, so the cards behind it never move. */
-html {
-  scrollbar-gutter: stable;
+.card {
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+  padding: 18px 20px;
 }
+
+/* Most posts have no photo. Those cards are plain notes, not empty boxes. */
+.card.note {
+  background: var(--green-pale);
+  border-color: var(--green-pale);
+}
+
+.card img {
+  display: block;
+  height: 170px;
+  margin: -18px -20px 4px;
+  max-width: none;
+  object-fit: cover;
+  width: calc(100% + 40px);
+}
+
+.card h2 {
+  font-size: 1.3rem;
+  line-height: 1.25;
+}
+
+.card .main-button {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+/* Free is the first thing he looks for, so it is marked like a highlighter. */
+.facts b {
+  background: var(--yellow);
+  padding: 0 5px;
+}
+
+.source {
+  color: var(--quiet);
+  font-size: 0.88rem;
+  margin-top: auto;
+}
+
+.card.first {
+  background: var(--yellow-pale);
+  border: 3px solid var(--yellow);
+  grid-column: 1 / -1;
+  padding: 22px 24px;
+}
+
+.card.first h2 {
+  font-size: 1.7rem;
+}
+
+.card.first p {
+  max-width: 38em;
+}
+
+
+/* The window for one place */
 
 html:has(dialog[open]) {
   overflow: hidden;
 }
 
 .place-window {
-  background: var(--bg);
+  background: var(--page);
   border: 0;
-  border-radius: 16px;
-  color: var(--text);
+  border-radius: 14px;
+  color: var(--ink);
   max-height: 90vh;
-  max-width: 860px;
+  max-width: 820px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0;
@@ -235,28 +293,34 @@ html:has(dialog[open]) {
 }
 
 .place-window::backdrop {
-  background: rgb(31 41 55 / 0.6);
+  background: rgb(28 43 32 / 0.65);
 }
 
-.place-window .hero {
+.hero {
   display: block;
-  height: 240px;
+  height: 230px;
   object-fit: cover;
   width: 100%;
 }
 
 .window-body {
-  padding: 20px 24px 24px;
+  display: grid;
+  gap: 8px;
+  padding: 18px 24px 26px;
 }
 
-.place-window .meta {
-  color: var(--muted);
-  font-size: 0.85rem;
+.no-photo .window-body {
+  padding-top: 64px;
 }
 
 .window-body h2 {
-  font-size: 1.6rem;
-  margin: 8px 0 4px;
+  font-size: 1.9rem;
+  line-height: 1.15;
+}
+
+.window-body h3 {
+  font-size: 1.2rem;
+  margin-top: 16px;
 }
 
 .close-row {
@@ -269,55 +333,76 @@ html:has(dialog[open]) {
 }
 
 .close {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--text);
-  cursor: pointer;
+  background: var(--page);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
   flex: none;
-  font: inherit;
   font-weight: bold;
-  height: 40px;
+  height: 42px;
   margin-right: 12px;
-  padding: 0 16px;
-}
-
-.no-photo .window-body {
-  padding-top: 60px;
+  padding: 0 14px;
 }
 
 .guides {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   list-style: none;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0;
 }
 
 .guides li {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px 18px;
+  border-top: 2px solid var(--line);
+  display: grid;
+  gap: 4px;
+  padding: 14px 0;
 }
 
 .guides h4 {
-  font-size: 1.05rem;
-  margin: 0 0 4px;
-}
-
-.guides p {
-  margin: 8px 0 0;
+  font-size: 1.1rem;
 }
 
 .site-note {
-  background: var(--amber-soft);
-  border-left: 4px solid var(--amber);
+  background: var(--yellow-pale);
+  border-left: 5px solid var(--yellow);
   padding: 8px 12px;
 }
 
-.also {
-  color: var(--muted);
-  font-size: 0.9rem;
+
+/* Footer */
+
+.bottom {
+  border-top: 2px solid var(--line);
+  margin-top: 44px;
+  padding: 20px 0 44px;
+}
+
+.bottom p {
+  color: var(--quiet);
+  max-width: 42em;
+}
+
+
+/* Tablets: a shorter trail, so it stays clear of the heading. */
+@media (max-width: 1000px) {
+  .steps {
+    top: 10px;
+    width: 130px;
+  }
+}
+
+@media (max-width: 760px) {
+  .top h1 {
+    font-size: 2.1rem;
+    margin: 12px 0 6px;
+  }
+
+  .top .wrap {
+    padding-bottom: 18px;
+    padding-top: 14px;
+  }
+
+  .steps {
+    right: 8px;
+    top: 6px;
+    width: 84px;
+  }
 }

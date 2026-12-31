@@ -95,16 +95,17 @@ function choose(choice) {
   render();
 }
 
-function pill({ key, name, count, active, className = '' }) {
-  return `<button type="button" class="pill ${className} ${active ? 'active' : ''}"
+function choiceButton({ key, name, count, active, className }) {
+  return `<button type="button" class="${className} ${active ? 'active' : ''}"
     data-key="${Loader.escapeHtml(key)}" aria-pressed="${active}"
-    ${count === 0 && !active ? 'disabled' : ''}>${Loader.escapeHtml(name)} (${count})</button>`;
+    ${count === 0 && !active ? 'disabled' : ''}>${Loader.escapeHtml(name)} <span class="count">(${count})</span></button>`;
 }
 
 function renderTopics() {
   const topics = query('SELECT topic_id, name FROM topics WHERE in_menu = 1 ORDER BY sort_order');
   topics.push({ topic_id: null, name: 'Everything' });
-  document.getElementById('topics').innerHTML = topics.map((t) => pill({
+  document.getElementById('topics').innerHTML = topics.map((t) => choiceButton({
+    className: 'topic',
     key: `topic:${t.topic_id || ''}`,
     name: t.name,
     count: countCards(topicChoice(t.topic_id)),
@@ -120,17 +121,17 @@ function topicChoice(topic) {
 }
 
 function renderFilters() {
-  const rows = [['need', 'Only'], ['town', 'Where']];
+  const rows = [['need', 'Show only'], ['town', 'Where']];
   document.getElementById('filters').innerHTML = rows.map(([kind, heading]) => {
     const labels = query('SELECT label_id, name FROM labels WHERE kind = ? ORDER BY sort_order', [kind]);
-    return `<div class="pill-row" role="group" aria-label="${heading}">
+    return `<div class="filter-group" role="group" aria-label="${heading}">
       <span class="filter-label">${heading}</span>
-      ${labels.map((l) => pill({
+      ${labels.map((l) => choiceButton({
         key: `${kind}:${l.label_id}`,
         name: l.name,
         count: countCards(withFilter(kind, l.label_id)),
         active: state[kind] === l.label_id,
-        className: 'tag',
+        className: 'filter',
       })).join('')}
     </div>`;
   }).join('');
@@ -177,32 +178,36 @@ function describe(row, content) {
 }
 
 function sourceLine(row) {
-  return `<div class="meta">From ${Loader.escapeHtml(row.site_title)}, ${Loader.escapeHtml(Loader.formatDate(row.date))}</div>`;
+  return `<p class="source">From ${Loader.escapeHtml(row.site_title)}, ${Loader.escapeHtml(Loader.formatDate(row.date))}</p>`;
 }
 
-function labelsHtml(labels) {
-  return `<div class="badges">${(labels ? labels.split('|') : [])
-    .map((l) => `<span class="pill tag label">${Loader.escapeHtml(l)}</span>`).join(' ')}</div>`;
+// "Free" stands out. The other facts are plain words, not a row of badges.
+function factsHtml(labels) {
+  const names = labels ? labels.split('|') : [];
+  const rest = names.filter((name) => name !== 'Free');
+  if (!names.length) return '';
+  return `<p class="facts">${names.includes('Free') ? '<b>Free</b> ' : ''}${Loader.escapeHtml(rest.join(', '))}</p>`;
 }
 
-function cardHtml({ image, credit, labels, title, body }) {
+function cardHtml({ image, labels, title, body, first }) {
   return `
-    <article class="card">
+    <article class="card ${image ? '' : 'note'} ${first ? 'first' : ''}">
       ${image ? `<img src="${Loader.escapeHtml(image)}" alt="" loading="lazy" />` : ''}
-      ${credit ? `<div class="meta">Photo: ${Loader.escapeHtml(credit)}</div>` : ''}
-      ${labelsHtml(labels)}
+      ${first ? '<p>If you only try one thing this week, try this:</p>' : ''}
       <h2>${Loader.escapeHtml(title || '(untitled)')}</h2>
+      ${factsHtml(labels)}
       ${body}
     </article>
   `;
 }
 
-function postCard(row) {
+function postCard(row, first) {
   return cardHtml({
     image: firstImageSrc(row.content),
     labels: row.labels,
     title: row.title,
-    body: `${sourceLine(row)}<p>${Loader.escapeHtml(describe(row, row.content))}</p>`,
+    first,
+    body: `<p>${Loader.escapeHtml(describe(row, row.content))}</p>${sourceLine(row)}`,
   });
 }
 
@@ -210,13 +215,13 @@ function placeCard(row) {
   const inside = findGuides(row.place_id).filter((g) => !g.own_card);
   return cardHtml({
     image: row.photo,
-    credit: row.credit,
     labels: row.labels,
     title: row.place_name,
     body: `
       <p>${Loader.escapeHtml(row.summary)}</p>
-      <button type="button" class="open-place" data-key="place:${Loader.escapeHtml(row.place_id)}"
+      <button type="button" class="main-button open-place" data-key="place:${Loader.escapeHtml(row.place_id)}"
         aria-haspopup="dialog" aria-label="See ${inside.length} guides to ${Loader.escapeHtml(row.place_name)}">See ${inside.length} guides</button>
+      ${row.credit ? `<p class="source">Photo: ${Loader.escapeHtml(row.credit)}</p>` : ''}
     `,
   });
 }
@@ -244,13 +249,13 @@ function openPlace(placeId) {
     <div class="close-row"><button type="button" class="close" data-key="close:">Close</button></div>
     ${place.photo ? `<img class="hero" src="${Loader.escapeHtml(place.photo)}" alt="" />` : ''}
     <div class="window-body">
-      ${place.credit ? `<div class="meta">Photo: ${Loader.escapeHtml(place.credit)}</div>` : ''}
+      ${place.credit ? `<p class="source">Photo: ${Loader.escapeHtml(place.credit)}</p>` : ''}
       <h2 id="place-name">${Loader.escapeHtml(place.place_name)}</h2>
-      ${labelsHtml(place.labels)}
+      ${factsHtml(place.labels)}
       <p>${Loader.escapeHtml(place.summary)}</p>
       <h3>${inside.length} guides to this place</h3>
       <ul class="guides">${inside.map(guideHtml).join('')}</ul>
-      ${shared.length ? `<p class="also">Also covered in: ${shared.map((g) => Loader.escapeHtml(g.title)).join('; ')}.</p>` : ''}
+      ${shared.length ? `<p class="source">Also covered in: ${shared.map((g) => Loader.escapeHtml(g.title)).join('; ')}.</p>` : ''}
     </div>
   `;
   box.showModal();
@@ -261,7 +266,7 @@ function renderCards() {
   const rows = findCards(state);
   renderHead(rows.length);
   document.getElementById('content').innerHTML = rows
-    .map((row) => (row.place_id ? placeCard(row) : postCard(row))).join('');
+    .map((row) => (row.place_id ? placeCard(row) : postCard(row, state.topic === 'start' && row === rows[0]))).join('');
 }
 
 function render() {
@@ -300,19 +305,19 @@ async function startApp() {
     const { db, curation } = await Loader.initializeDatabase();
     state.db = db;
 
+    // Visitors only see a message when something is wrong.
     if (curation.error) {
-      statusEl.textContent = `Loaded, but curation.sql failed to run: ${curation.error}`;
+      statusEl.textContent = `Some of this page may be wrong, because curation.sql failed: ${curation.error}`;
       statusEl.classList.add('error');
     } else {
-      statusEl.textContent = curation.applied
-        ? 'Loaded site-cache.json and applied curation.sql.'
-        : 'Loaded site-cache.json (no curation.sql applied).';
+      statusEl.hidden = true;
     }
 
     renderSupport();
     render();
   } catch (error) {
-    statusEl.textContent = `Failed to load data: ${error.message}`;
+    statusEl.textContent = `The activities could not load. Check your internet connection and reload the page. (${error.message})`;
+    statusEl.hidden = false;
     statusEl.classList.add('error');
   }
 }

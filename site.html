@@ -4,29 +4,59 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>First Steps Herts</title>
+    <meta name="description" content="Easy ways for new Herts students to get active around Hatfield." />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.js"></script>
     <script src="https://stivb.github.io/wpimport/A2_Sites/loader.js"></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" />
     <link rel="stylesheet" href="site.css" />
   </head>
   <body>
-    <main>
-      <h1>First Steps Herts</h1>
-      <div class="subtitle">New to Hatfield? Find something active to do this week, even if you're a beginner, on a budget or going alone.</div>
-      <div class="status-line" id="status-line">Loading...</div>
+    <header class="top">
+      <div class="wrap">
+        <!-- A trail of footprints, for "First Steps". -->
+        <svg class="steps" viewBox="0 0 350 190" aria-hidden="true">
+          <defs>
+            <g id="print">
+              <path d="M-7 2 C-10 -8 -9 -20 0 -20 C8 -20 9 -9 6 2 Z" />
+              <path d="M-6 6 L6 6 C7 15 4 18 0 18 C-5 18 -7 14 -6 6 Z" />
+            </g>
+          </defs>
+          <use href="#print" transform="translate(16 139) rotate(48)" />
+          <use href="#print" transform="translate(68 136) rotate(65)" />
+          <use href="#print" transform="translate(94 94) rotate(62)" />
+          <use href="#print" transform="translate(138 110) rotate(90)" />
+          <use href="#print" transform="translate(174 82) rotate(83)" />
+          <use href="#print" transform="translate(212 108) rotate(94)" />
+          <use href="#print" transform="translate(246 76) rotate(68)" />
+          <use href="#print" transform="translate(293 85) rotate(69)" />
+          <use href="#print" transform="translate(317 39) rotate(48)" />
+        </svg>
+        <p class="site-name">First Steps Herts</p>
+        <h1>What do you need today?</h1>
+        <p class="tagline">New to Hatfield? Find something active to do this week, even if you're a beginner, on a budget or going alone.</p>
+      </div>
+    </header>
 
-      <nav class="pill-row topics" id="topics" aria-label="What do you need?"></nav>
-      <div id="filters"></div>
+    <main class="wrap">
+      <nav class="topics" id="topics" aria-label="What do you need?"></nav>
+      <p class="status-line" id="status-line" role="status">Getting the activities…</p>
 
-      <div class="results-head" id="results-head" aria-live="polite"></div>
+      <div class="results-bar">
+        <div id="results-head" aria-live="polite"></div>
+      </div>
+      <div class="filters" id="filters"></div>
       <div id="content" class="grid"></div>
-
-      <p id="support"></p>
-
-      <footer class="meta">
-        Posts come from student WordPress projects. We wrote some titles and
-        summaries and the place descriptions, and posts whose text we changed start with a "Note from this site".
-      </footer>
     </main>
+
+    <footer class="bottom">
+      <div class="wrap">
+        <div id="support"></div>
+        <p>Made by a student, for students who are new here. The posts come from
+        other students' WordPress projects. We wrote some titles and summaries and
+        the place descriptions, and posts whose text we changed start with a "Note
+        from this site".</p>
+      </div>
+    </footer>
 
     <dialog class="place-window" id="place-window" aria-labelledby="place-name"></dialog>
 
