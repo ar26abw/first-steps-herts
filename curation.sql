@@ -252,3 +252,201 @@ UPDATE posts SET excerpt = CASE id
   WHEN 205 THEN 'Five places to play football in Hatfield, with addresses. Check prices and booking with each venue.'
 END
 WHERE site_id = 'site5' AND id IN (10, 135, 154, 205);
+
+
+-- ============================================================
+-- 5. TOPICS: organise posts by what Aayaz needs, not by blog
+-- ============================================================
+-- The starter filters listed 5 blogs and more than 30 categories. Aayaz does
+-- not know the blogs, and 27 of the 101 public posts had no category, or only
+-- "Uncategorized". Each topic below answers one of his needs in persona.md.
+
+CREATE TABLE topics (
+  topic_id    TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL,
+  sort_order  INTEGER NOT NULL,
+  in_menu     INTEGER NOT NULL DEFAULT 1  -- 0 = small link, not a menu item
+);
+
+INSERT INTO topics (topic_id, name, description, sort_order, in_menu) VALUES
+  ('start',   'Start here',      'New here? Try one of these first.', 1, 1),
+  ('free',    'Free & low cost', 'Ways to get active for nothing, or without paying every month.', 2, 1),
+  ('people',  'Meet people',     'Sessions, clubs and places to meet people. Ask a club if it is still taking new members.', 3, 1),
+  ('sport',   'Try a sport',     'Football, badminton, climbing and more, from casual games to clubs.', 4, 1),
+  ('gyms',    'Gyms & swimming', 'Gyms, pools and classes, and what to know before you pay.', 5, 1),
+  ('walks',   'Walks & parks',   'Places to walk, run or sit outside, near campus or a bus or train ride away.', 6, 1),
+  ('support', 'Need someone to talk to?', 'Support from the University, and small ways to handle stress.', 7, 0);
+
+-- A post can be in more than one topic. position orders the "Start here" list.
+CREATE TABLE post_topics (
+  site_id  TEXT NOT NULL,
+  post_id  INTEGER NOT NULL,
+  topic_id TEXT NOT NULL REFERENCES topics (topic_id),
+  position INTEGER,
+  PRIMARY KEY (site_id, post_id, topic_id)
+);
+
+-- 5.1 Reuse the authors' categories and tags where they match a need.
+CREATE TABLE topic_rules (term_name TEXT NOT NULL, topic_id TEXT NOT NULL);
+
+INSERT INTO topic_rules (term_name, topic_id) VALUES
+  ('Free Activities', 'free'), ('free fitness', 'free'), ('student budget', 'free'),
+  ('parkrun', 'free'), ('Pay As You Go', 'free'), ('Student Discounts', 'free'),
+  ('Active Students', 'people'), ('making friends', 'people'), ('student clubs', 'people'),
+  ('Comets Badminton', 'people'), ('Herts Football', 'people'),
+  ('Sports', 'sport'), ('Sports and Activities', 'sport'), ('Comets Badminton', 'sport'),
+  ('Herts Football', 'sport'), ('Gosling Sports Park', 'sport'), ('Hatfield Leisure Centre', 'sport'),
+  ('Gym and Fitness', 'gyms'), ('gym', 'gyms'), ('Hatfield Swim Centre', 'gyms'),
+  ('Hertfordshire Sports Village', 'gyms'), ('Westminster Lodge Leisure Centre', 'gyms'),
+  ('Gosling Sports Park', 'gyms'), ('Yoga and Pilates', 'gyms'),
+  ('Pay As You Go', 'gyms'), ('Student Discounts', 'gyms'),
+  ('Parks and Walking', 'walks'), ('Parks and Natures', 'walks'), ('Walks and Hikes', 'walks'),
+  ('Cycling', 'walks'), ('Alban Way', 'walks'), ('Ellenbrook Fields', 'walks'),
+  ('Stanborough Park', 'walks'), ('Verulamium Park', 'walks'),
+  ('Student Wellbeing', 'support'), ('UH Student Wellbeing', 'support'),
+  ('Mental Health and Mindfulness', 'support'), ('student mental health', 'support');
+
+INSERT OR IGNORE INTO post_topics (site_id, post_id, topic_id)
+SELECT p.site_id, p.id, r.topic_id
+FROM posts p
+JOIN post_terms pt ON pt.site_id = p.site_id AND pt.post_id = p.id
+JOIN terms t ON t.site_id = pt.site_id AND t.term_id = pt.term_id AND t.kind = pt.kind
+JOIN topic_rules r ON r.term_name = t.name
+WHERE p.isPublic = 1;
+
+-- 5.2 Take out posts that a tag put in the wrong place.
+-- Needs a group of friends already, which Aayaz does not have yet.
+DELETE FROM post_topics WHERE site_id = 'site4' AND post_id = 436 AND topic_id = 'people';
+-- Climbing was tagged with its building, so it landed under gyms.
+DELETE FROM post_topics WHERE site_id = 'site4' AND post_id = 421 AND topic_id = 'gyms';
+-- Swimming belongs with the pools, not with team sports.
+DELETE FROM post_topics WHERE site_id = 'site3' AND post_id = 484 AND topic_id = 'sport';
+
+-- 5.3 Place by hand the posts whose tags are missing or say too little.
+INSERT OR IGNORE INTO post_topics (site_id, post_id, topic_id) VALUES
+  ('site1', 2537, 'free'), ('site1', 1156, 'free'), ('site1', 62, 'free'),
+  ('site3', 256, 'free'), ('site3', 310, 'free'), ('site3', 480, 'free'), ('site3', 486, 'free'),
+  ('site4', 433, 'free'), ('site5', 10, 'free'), ('site5', 135, 'free'),
+
+  ('site1', 2537, 'people'), ('site1', 1189, 'people'), ('site1', 2211, 'people'),
+  ('site1', 2221, 'people'), ('site3', 478, 'people'), ('site3', 490, 'people'),
+  ('site5', 10, 'people'), ('site5', 135, 'people'),
+
+  ('site2', 65, 'sport'), ('site2', 66, 'sport'), ('site2', 232, 'sport'),
+  ('site3', 285, 'sport'), ('site3', 308, 'sport'), ('site3', 310, 'sport'), ('site3', 312, 'sport'),
+  ('site4', 277, 'sport'), ('site4', 283, 'sport'), ('site4', 403, 'sport'),
+  ('site4', 409, 'sport'), ('site4', 421, 'sport'), ('site5', 10, 'sport'), ('site5', 205, 'sport'),
+
+  ('site1', 54, 'gyms'), ('site1', 62, 'gyms'), ('site1', 84, 'gyms'), ('site1', 2524, 'gyms'),
+  ('site2', 232, 'gyms'), ('site3', 290, 'gyms'), ('site3', 297, 'gyms'), ('site3', 299, 'gyms'),
+  ('site3', 303, 'gyms'), ('site3', 305, 'gyms'), ('site3', 307, 'gyms'), ('site3', 312, 'gyms'),
+
+  ('site1', 1076, 'walks'), ('site1', 1104, 'walks'), ('site1', 1144, 'walks'), ('site1', 1992, 'walks'),
+  ('site2', 65, 'walks'), ('site2', 66, 'walks'), ('site2', 232, 'walks'),
+  ('site3', 256, 'walks'), ('site3', 265, 'walks'), ('site3', 267, 'walks'), ('site3', 275, 'walks'),
+  ('site3', 277, 'walks'), ('site3', 279, 'walks'), ('site3', 281, 'walks'), ('site3', 283, 'walks'),
+  ('site3', 285, 'walks'), ('site3', 287, 'walks'), ('site4', 439, 'walks'),
+  ('site5', 135, 'walks'), ('site5', 182, 'walks');
+
+-- 5.4 "Start here" is a short list chosen and ordered by hand.
+INSERT INTO post_topics (site_id, post_id, topic_id, position) VALUES
+  ('site1', 2537, 'start', 1),  -- free sessions, no experience needed
+  ('site4', 427,  'start', 2),  -- meet people, with no need to come every week
+  ('site5', 135,  'start', 3),  -- a free walk on campus
+  ('site3', 256,  'start', 4),  -- free walks near both campuses
+  ('site4', 291,  'start', 5),  -- try a gym without a contract
+  ('site3', 476,  'start', 6);  -- what to expect in a first gym week
+
+
+-- ============================================================
+-- 6. LABELS: answer "Is it free? Is it for beginners? Where is it?"
+-- ============================================================
+CREATE TABLE labels (
+  label_id   TEXT PRIMARY KEY,
+  kind       TEXT NOT NULL,  -- 'need' or 'town'
+  name       TEXT NOT NULL,
+  sort_order INTEGER NOT NULL
+);
+
+INSERT INTO labels (label_id, kind, name, sort_order) VALUES
+  ('free',          'need', 'Free', 1),
+  ('beginner',      'need', 'Beginner-friendly', 2),
+  ('no-commitment', 'need', 'No commitment', 3),
+  ('hatfield',      'town', 'Hatfield', 1),
+  ('welwyn',        'town', 'Welwyn Garden City', 2),
+  ('st-albans',     'town', 'St Albans', 3),
+  ('hertford',      'town', 'Near Hertford', 4);
+
+CREATE TABLE post_labels (
+  site_id  TEXT NOT NULL,
+  post_id  INTEGER NOT NULL,
+  label_id TEXT NOT NULL REFERENCES labels (label_id),
+  PRIMARY KEY (site_id, post_id, label_id)
+);
+
+-- 6.1 Reuse tags that name a town, a place in that town, or a level.
+CREATE TABLE label_rules (term_name TEXT NOT NULL, label_id TEXT NOT NULL);
+
+INSERT INTO label_rules (term_name, label_id) VALUES
+  ('Free Activities', 'free'), ('Beginner', 'beginner'), ('beginners', 'beginner'),
+  ('Hatfield', 'hatfield'), ('Ellenbrook Fields', 'hatfield'), ('Hatfield Swim Centre', 'hatfield'),
+  ('Hatfield Leisure Centre', 'hatfield'), ('Hertfordshire Sports Village', 'hatfield'),
+  ('Sports Village', 'hatfield'), ('Oval Gym', 'hatfield'), ('MUGA', 'hatfield'),
+  ('Active Students', 'hatfield'), ('Herts Football', 'hatfield'), ('Alban Way', 'hatfield'),
+  ('Welwyn Garden City', 'welwyn'), ('Stanborough Park', 'welwyn'),
+  ('Gosling Sports Park', 'welwyn'), ('Sherrardspark Wood', 'welwyn'),
+  ('St Albans', 'st-albans'), ('Verulamium Park', 'st-albans'),
+  ('Westminster Lodge Leisure Centre', 'st-albans'), ('Alban Way', 'st-albans'),
+  ('Hertford', 'hertford');
+
+INSERT OR IGNORE INTO post_labels (site_id, post_id, label_id)
+SELECT p.site_id, p.id, r.label_id
+FROM posts p
+JOIN post_terms pt ON pt.site_id = p.site_id AND pt.post_id = p.id
+JOIN terms t ON t.site_id = pt.site_id AND t.term_id = pt.term_id AND t.kind = pt.kind
+JOIN label_rules r ON r.term_name = t.name
+WHERE p.isPublic = 1;
+
+-- 6.2 One blog tagged advice about paying and support as "Beginner". Those are
+-- not activities, so the label would mean nothing to him.
+DELETE FROM post_labels
+WHERE label_id = 'beginner' AND site_id = 'site4' AND post_id IN (288, 291, 292, 442, 451, 454);
+
+-- 6.3 Free: only when the post says the main activity costs nothing. Searching
+-- for the word does not work: it also finds "traffic-free", "free weights" and
+-- "gluten-free". Posts that mix free and paid things do not get the label.
+INSERT OR IGNORE INTO post_labels (site_id, post_id, label_id) VALUES
+  ('site1', 2537, 'free'), ('site3', 256, 'free'), ('site3', 275, 'free'), ('site3', 279, 'free'),
+  ('site3', 281, 'free'), ('site3', 285, 'free'), ('site3', 287, 'free'), ('site3', 310, 'free'),
+  ('site3', 461, 'free'), ('site3', 468, 'free'), ('site3', 470, 'free'), ('site3', 490, 'free'),
+  ('site4', 263, 'free'), ('site4', 276, 'free'), ('site4', 288, 'free'), ('site4', 403, 'free'),
+  ('site4', 406, 'free'), ('site5', 135, 'free');
+
+-- 6.4 Beginner-friendly: the text welcomes beginners, but the tag was missing
+-- or said "Moderate".
+INSERT OR IGNORE INTO post_labels (site_id, post_id, label_id) VALUES
+  ('site1', 54, 'beginner'), ('site1', 1181, 'beginner'), ('site1', 1189, 'beginner'),
+  ('site1', 2537, 'beginner'), ('site3', 461, 'beginner'), ('site3', 488, 'beginner'),
+  ('site4', 276, 'beginner'), ('site4', 403, 'beginner'), ('site4', 409, 'beginner'),
+  ('site4', 421, 'beginner'), ('site5', 10, 'beginner');
+
+-- 6.5 No commitment: turn up or pay once. Gyms that advertise "no contract" are
+-- left out, because some charge a joining fee, which is one of his worries.
+INSERT OR IGNORE INTO post_labels (site_id, post_id, label_id) VALUES
+  ('site1', 2537, 'no-commitment'), ('site4', 283, 'no-commitment'), ('site4', 291, 'no-commitment'),
+  ('site4', 427, 'no-commitment'), ('site4', 451, 'no-commitment');
+
+-- 6.6 Towns for posts with no town or place tag.
+INSERT OR IGNORE INTO post_labels (site_id, post_id, label_id) VALUES
+  ('site1', 1076, 'hatfield'), ('site2', 232, 'hatfield'), ('site3', 256, 'hatfield'),
+  ('site3', 265, 'hatfield'), ('site3', 267, 'hatfield'), ('site3', 275, 'hatfield'),
+  ('site3', 279, 'hatfield'), ('site3', 290, 'hatfield'), ('site3', 297, 'hatfield'),
+  ('site3', 299, 'hatfield'), ('site3', 305, 'hatfield'), ('site3', 307, 'hatfield'),
+  ('site3', 308, 'hatfield'), ('site3', 310, 'hatfield'), ('site3', 312, 'hatfield'),
+  ('site3', 482, 'hatfield'), ('site3', 488, 'hatfield'), ('site5', 10, 'hatfield'),
+  ('site5', 135, 'hatfield'), ('site5', 154, 'hatfield'), ('site5', 205, 'hatfield'),
+  ('site2', 65, 'welwyn'), ('site3', 277, 'welwyn'), ('site3', 281, 'welwyn'),
+  ('site3', 285, 'welwyn'), ('site3', 303, 'welwyn'),
+  ('site2', 66, 'st-albans'), ('site3', 287, 'st-albans'),
+  ('site3', 283, 'hertford');
