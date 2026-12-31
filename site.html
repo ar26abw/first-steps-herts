@@ -20,6 +20,59 @@
       .card .badges {
         margin-bottom: 8px;
       }
+
+      /* Filters are real buttons, so they work with a keyboard. */
+      button.pill {
+        font-family: inherit;
+        line-height: 1.4;
+      }
+
+      button.pill:focus-visible,
+      .link-button:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 2px;
+      }
+
+      button.pill:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .topics .pill {
+        font-size: 1.05rem;
+        font-weight: bold;
+        padding: 10px 16px;
+      }
+
+      .filter-label {
+        align-self: center;
+        color: var(--muted);
+        font-size: 0.9rem;
+        min-width: 3.5rem;
+      }
+
+      .results-head {
+        margin: 22px 0 16px;
+      }
+
+      .results-head h2,
+      .results-head p {
+        margin: 0;
+      }
+
+      .link-button {
+        background: none;
+        border: 0;
+        color: var(--blue);
+        cursor: pointer;
+        font: inherit;
+        padding: 4px 0;
+        text-decoration: underline;
+      }
+
+      .label {
+        cursor: default;
+      }
     </style>
   </head>
   <body>
@@ -28,9 +81,13 @@
       <div class="subtitle">Free and family-friendly things to do outdoors around Hertfordshire, plus a few local fitness options.</div>
       <div class="status-line" id="status-line">Loading...</div>
 
-      <div class="pill-row" id="filters"></div>
+      <nav class="pill-row topics" id="topics" aria-label="What do you need?"></nav>
+      <div id="filters"></div>
 
+      <div class="results-head" id="results-head" aria-live="polite"></div>
       <div id="content" class="grid"></div>
+
+      <p id="support"></p>
 
       <footer class="meta">
         Posts come from student WordPress projects. We wrote some titles and
@@ -39,7 +96,8 @@
     </main>
 
     <script>
-      const state = { db: null, siteFilter: null, categoryFilter: null };
+      // topic: a topic_id, or null for all posts. need and town: a label_id or null.
+      const state = { db: null, topic: 'start', need: null, town: null };
 
       function rowsToObjects(result) {
         if (!result || !result[0]) return [];
@@ -59,90 +117,176 @@
         return match ? match[1] : null;
       }
 
-      function buildQuery() {
-        const clauses = ['p.isPublic = 1'];
-        const params = [];
-        if (state.siteFilter) {
-          clauses.push('p.site_id = ?');
-          params.push(state.siteFilter);
-        }
-        if (state.categoryFilter) {
-          clauses.push(`p.id IN (
-            SELECT pt.post_id FROM post_terms pt
-            JOIN terms t ON t.term_id = pt.term_id AND t.site_id = pt.site_id AND t.kind = pt.kind
-            WHERE pt.site_id = p.site_id AND t.name = ?
-          )`);
-          params.push(state.categoryFilter);
-        }
-        const sql = `
-          SELECT p.site_id, p.id, p.title, p.date, p.excerpt, p.content, p.link, s.title AS site_title
-          FROM posts p
-          JOIN sites s ON s.site_id = p.site_id
-          WHERE ${clauses.join(' AND ')}
-          ORDER BY p.date DESC
-        `;
-        return { sql, params };
+      function query(sql, params = []) {
+        return rowsToObjects(state.db.exec(sql, params));
       }
 
-      function renderFilters(sites, categories) {
-        const filtersEl = document.getElementById('filters');
-        const siteButtons = sites.map((site) => {
-          const active = state.siteFilter === site.site_id ? 'active' : '';
-          return `<span class="pill site ${active}" data-kind="site" data-value="${Loader.escapeHtml(site.site_id)}">${Loader.escapeHtml(site.title)}</span>`;
+      // Turns a choice into SQL conditions. Each filter that is set must match,
+      // so "Walks & parks" + "Free" + "Hatfield" narrows the list three times.
+      function buildWhere({ topic, need, town }) {
+        const clauses = ['p.isPublic = 1'];
+        const params = [];
+        if (topic) {
+          clauses.push(`EXISTS (
+            SELECT 1 FROM post_topics pt
+            WHERE pt.site_id = p.site_id AND pt.post_id = p.id AND pt.topic_id = ?
+          )`);
+          params.push(topic);
+        }
+        [need, town].filter(Boolean).forEach((label) => {
+          clauses.push(`EXISTS (
+            SELECT 1 FROM post_labels pl
+            WHERE pl.site_id = p.site_id AND pl.post_id = p.id AND pl.label_id = ?
+          )`);
+          params.push(label);
         });
-        const allSitesActive = state.siteFilter === null ? 'active' : '';
-        const categoryButtons = categories.map((cat) => {
-          const active = state.categoryFilter === cat.name ? 'active' : '';
-          return `<span class="pill ${active}" data-kind="category" data-value="${Loader.escapeHtml(cat.name)}">${Loader.escapeHtml(cat.name)} (${cat.count})</span>`;
-        });
-        const allCategoriesActive = state.categoryFilter === null ? 'active' : '';
+        return { where: clauses.join(' AND '), params };
+      }
 
-        filtersEl.innerHTML = `
-          <span class="pill site ${allSitesActive}" data-kind="site" data-value="">All sites</span>
-          ${siteButtons.join('')}
-          <span class="pill ${allCategoriesActive}" data-kind="category" data-value="">All categories</span>
-          ${categoryButtons.join('')}
+      function countPosts(choice) {
+        const { where, params } = buildWhere(choice);
+        return query(`SELECT COUNT(*) AS n FROM posts p WHERE ${where}`, params)[0].n;
+      }
+
+      function findPosts(choice) {
+        const { where, params } = buildWhere(choice);
+        return query(`
+          SELECT p.site_id, p.id, p.title, p.date, p.excerpt, p.content, s.title AS site_title,
+            (SELECT GROUP_CONCAT(name, '|') FROM (
+              SELECT l.name FROM post_labels pl
+              JOIN labels l ON l.label_id = pl.label_id
+              WHERE pl.site_id = p.site_id AND pl.post_id = p.id
+              ORDER BY l.kind, l.sort_order
+            )) AS labels
+          FROM posts p
+          JOIN sites s ON s.site_id = p.site_id
+          LEFT JOIN post_topics o
+            ON o.site_id = p.site_id AND o.post_id = p.id AND o.topic_id = ?
+          WHERE ${where}
+          ORDER BY COALESCE(o.position, 999), p.date DESC
+        `, [choice.topic, ...params]);
+      }
+
+      // "Start here" is a short list, so filtering it would leave almost nothing.
+      // Choosing a filter there searches every post instead.
+      function withFilter(kind, value) {
+        const topic = state.topic === 'start' ? null : state.topic;
+        return { topic, need: state.need, town: state.town, [kind]: value };
+      }
+
+      function choose(choice) {
+        Object.assign(state, choice);
+        render();
+      }
+
+      function pill({ key, name, count, active, className = '' }) {
+        return `<button type="button" class="pill ${className} ${active ? 'active' : ''}"
+          data-key="${Loader.escapeHtml(key)}" aria-pressed="${active}"
+          ${count === 0 && !active ? 'disabled' : ''}>${Loader.escapeHtml(name)} (${count})</button>`;
+      }
+
+      function renderTopics() {
+        const topics = query('SELECT topic_id, name FROM topics WHERE in_menu = 1 ORDER BY sort_order');
+        topics.push({ topic_id: null, name: 'All posts' });
+        document.getElementById('topics').innerHTML = topics.map((t) => pill({
+          key: `topic:${t.topic_id || ''}`,
+          name: t.name,
+          count: countPosts(topicChoice(t.topic_id)),
+          active: state.topic === t.topic_id,
+        })).join('');
+      }
+
+      // Filters stay on when the topic changes, except on "Start here".
+      function topicChoice(topic) {
+        return topic === 'start'
+          ? { topic, need: null, town: null }
+          : { topic, need: state.need, town: state.town };
+      }
+
+      function renderFilters() {
+        const rows = [['need', 'Only'], ['town', 'Where']];
+        document.getElementById('filters').innerHTML = rows.map(([kind, heading]) => {
+          const labels = query('SELECT label_id, name FROM labels WHERE kind = ? ORDER BY sort_order', [kind]);
+          return `<div class="pill-row" role="group" aria-label="${heading}">
+            <span class="filter-label">${heading}</span>
+            ${labels.map((l) => pill({
+              key: `${kind}:${l.label_id}`,
+              name: l.name,
+              count: countPosts(withFilter(kind, l.label_id)),
+              active: state[kind] === l.label_id,
+              className: 'tag',
+            })).join('')}
+          </div>`;
+        }).join('');
+      }
+
+      function renderHead(count) {
+        const topic = state.topic
+          ? query('SELECT name, description FROM topics WHERE topic_id = ?', [state.topic])[0]
+          : { name: 'All posts', description: '' };
+        const chosen = [state.need, state.town].filter(Boolean)
+          .map((id) => query('SELECT name FROM labels WHERE label_id = ?', [id])[0].name);
+        document.getElementById('results-head').innerHTML = `
+          <h2>${Loader.escapeHtml([topic.name, ...chosen].join(' + '))}</h2>
+          <p>${Loader.escapeHtml(topic.description)} ${count} ${count === 1 ? 'post' : 'posts'}.</p>
+          ${chosen.length ? '<button type="button" class="link-button" data-key="clear:">Clear filters</button>' : ''}
         `;
+      }
 
-        filtersEl.querySelectorAll('.pill').forEach((el) => {
-          el.addEventListener('click', () => {
-            const kind = el.dataset.kind;
-            const value = el.dataset.value || null;
-            if (kind === 'site') state.siteFilter = value;
-            if (kind === 'category') state.categoryFilter = value;
-            renderFilters(sites, categories);
-            renderPosts();
-          });
-        });
+      function renderSupport() {
+        document.getElementById('support').innerHTML = query(
+          'SELECT topic_id, name FROM topics WHERE in_menu = 0 ORDER BY sort_order'
+        ).map((t) => `<button type="button" class="link-button"
+          data-key="support:${Loader.escapeHtml(t.topic_id)}">${Loader.escapeHtml(t.name)}</button>`).join(' ');
       }
 
       function renderPosts() {
-        const contentEl = document.getElementById('content');
-        const { sql, params } = buildQuery();
-        const rows = rowsToObjects(state.db.exec(sql, params));
-
-        if (!rows.length) {
-          contentEl.innerHTML = '<p>No posts match this filter.</p>';
-          return;
-        }
-
-        contentEl.innerHTML = rows.map((row) => {
+        const rows = findPosts(state);
+        renderHead(rows.length);
+        document.getElementById('content').innerHTML = rows.map((row) => {
           const image = firstImageSrc(row.content);
           const description = row.excerpt && row.excerpt.trim()
             ? row.excerpt
             : (row.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+          const labels = row.labels ? row.labels.split('|') : [];
 
           return `
             <article class="card">
               ${image ? `<img src="${Loader.escapeHtml(image)}" alt="" loading="lazy" />` : ''}
-              <div class="badges"><span class="pill site">${Loader.escapeHtml(row.site_title)}</span></div>
+              <div class="badges">${labels.map((l) => `<span class="pill tag label">${Loader.escapeHtml(l)}</span>`).join(' ')}</div>
               <h2>${Loader.escapeHtml(row.title || '(untitled)')}</h2>
-              <div class="meta">${Loader.escapeHtml(Loader.formatDate(row.date))}</div>
+              <div class="meta">From ${Loader.escapeHtml(row.site_title)}, ${Loader.escapeHtml(Loader.formatDate(row.date))}</div>
               <p>${Loader.escapeHtml(description)}</p>
             </article>
           `;
         }).join('');
       }
+
+      function render() {
+        // The buttons are redrawn, so put keyboard focus back where it was.
+        const focused = document.activeElement && document.activeElement.dataset.key;
+        renderTopics();
+        renderFilters();
+        renderPosts();
+        const again = focused && (document.querySelector(`[data-key="${focused}"]`)
+          || document.querySelector('#topics .active'));
+        if (again) again.focus();
+      }
+
+      document.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-key]');
+        if (!button) return;
+        const [kind, value] = button.dataset.key.split(':');
+        if (kind === 'topic') choose(topicChoice(value || null));
+        if (kind === 'need' || kind === 'town') {
+          choose(withFilter(kind, state[kind] === value ? null : value));
+        }
+        if (kind === 'clear') choose({ need: null, town: null });
+        if (kind === 'support') {
+          choose({ topic: value, need: null, town: null });
+          document.getElementById('results-head').scrollIntoView();
+        }
+      });
 
       async function startApp() {
         const statusEl = document.getElementById('status-line');
@@ -159,19 +303,8 @@
               : 'Loaded site-cache.json (no curation.sql applied).';
           }
 
-          const sites = rowsToObjects(db.exec('SELECT site_id, title FROM sites ORDER BY site_order'));
-          const categories = rowsToObjects(db.exec(`
-            SELECT t.name AS name, COUNT(DISTINCT pt.site_id || ':' || pt.post_id) AS count
-            FROM terms t
-            JOIN post_terms pt ON pt.term_id = t.term_id AND pt.site_id = t.site_id AND pt.kind = t.kind
-            JOIN posts p ON p.id = pt.post_id AND p.site_id = pt.site_id
-            WHERE t.kind = 'category' AND p.isPublic = 1
-            GROUP BY t.name
-            ORDER BY count DESC, t.name
-          `));
-
-          renderFilters(sites, categories);
-          renderPosts();
+          renderSupport();
+          render();
         } catch (error) {
           statusEl.textContent = `Failed to load data: ${error.message}`;
           statusEl.classList.add('error');

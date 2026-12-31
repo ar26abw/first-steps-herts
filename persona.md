@@ -51,7 +51,7 @@ It's a Wednesday in Aayaz's second week. His flatmates are out with friends they
 
 ## Navigation
 
-Start here · Free & low cost · Meet people · Walks & parks · Gyms & swimming · Places
+Start here · Free & low cost · Meet people · Try a sport · Gyms & swimming · Walks & parks · Places
 
 ## What we leave out, and why
 
