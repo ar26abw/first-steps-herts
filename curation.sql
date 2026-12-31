@@ -470,3 +470,132 @@ WHERE l.label_id = 'free'
     SELECT 1 FROM post_topics t
     WHERE t.site_id = l.site_id AND t.post_id = l.post_id AND t.topic_id = 'support'
   );
+
+
+-- ============================================================
+-- 7. PLACES: one card per place, with its guides inside
+-- ============================================================
+-- Stanborough Park and Verulamium Park each had five cards. Aayaz wants to
+-- decide about a place once, not compare five cards about the same park. No
+-- guide is hidden: each one is listed inside its place.
+--
+-- The summaries are our words, and their facts come from the posts.
+--
+-- A photo is used only if its caption says it shows the real place, and the
+-- credit is shown with it. Hatfield Swim Centre has none, because its post says
+-- the picture is a different pool. The uncredited hill photo in site3/265 does
+-- not look like Ellenbrook Fields, so the captioned one from site3/275 is used.
+
+CREATE TABLE places (
+  place_id   TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  summary    TEXT NOT NULL,
+  sort_order INTEGER NOT NULL,
+  photo      TEXT,
+  credit     TEXT
+);
+
+INSERT INTO places (place_id, name, summary, sort_order) VALUES
+  ('ellenbrook',        'Ellenbrook Fields', 'Free, mostly flat open space beside de Havilland campus, for a walk or an easy run.', 1),
+  ('alban-way',         'The Alban Way', 'A free, flat path between Hatfield and St Albans with no traffic. Turn back whenever you like.', 2),
+  ('stanborough',       'Stanborough Park', 'Two lakes with long paths, plus seasonal boats and water sports. Uno buses from Hatfield serve the road beside it.', 3),
+  ('verulamium',        'Verulamium Park', 'Free park in St Albans with a lake and Roman remains. The Uno 602 bus is a common link from Hatfield.', 4),
+  ('sports-village',    'Hertfordshire Sports Village', 'The University''s sports centre on de Havilland campus: gym, pool, climbing wall, courts and pitches. Check prices before you go.', 5),
+  ('swim-centre',       'Hatfield Swim Centre', 'The town''s main public pool, with a gym and classes. Reach it by local bus from College Lane.', 6),
+  ('leisure-centre',    'Hatfield Leisure Centre', 'Badminton courts by the hour, a gym and a sports hall on Travellers Lane. It has no pool.', 7),
+  ('gosling',           'Gosling Sports Park', 'A large sports centre in Welwyn Garden City with a gym, courts and an athletics track. Some activities need booking.', 8),
+  ('westminster-lodge', 'Westminster Lodge', 'Pools, a gym and classes beside Verulamium Park in St Albans. Book ahead for busy times.', 9);
+
+UPDATE places SET photo = 'site3/images/ellenbrook-recreation-ground.jpg', credit = 'Nigel Cox, CC BY-SA 2.0' WHERE place_id = 'ellenbrook';
+UPDATE places SET photo = 'site3/images/stanborough-park.jpg', credit = 'Cmglee, CC BY-SA 4.0' WHERE place_id = 'stanborough';
+UPDATE places SET photo = 'site3/images/verulamium-park.jpg', credit = 'Peter S, CC BY-SA 2.0' WHERE place_id = 'verulamium';
+UPDATE places SET photo = 'site3/images/herts-sports-village.jpg', credit = 'GualdimG, CC BY-SA 4.0' WHERE place_id = 'sports-village';
+UPDATE places SET photo = 'site3/images/hatfield-leisure-centre.jpg', credit = 'Robin Hall, CC BY-SA 2.0' WHERE place_id = 'leisure-centre';
+
+-- own_card = 0: the post is only about this place, so it moves inside its card.
+-- own_card = 1: the post covers several places or one activity, so it keeps its
+-- own card and is also listed inside each place.
+CREATE TABLE post_places (
+  site_id  TEXT NOT NULL,
+  post_id  INTEGER NOT NULL,
+  place_id TEXT NOT NULL REFERENCES places (place_id),
+  own_card INTEGER NOT NULL,
+  position INTEGER NOT NULL,  -- order inside the place, most useful first
+  PRIMARY KEY (site_id, post_id, place_id)
+);
+
+-- 7.1 Matched by reading each post, not by searching for the name.
+-- Ellenbrook Recreation Ground (site3/275) stays separate: it is a play area
+-- with its own address on Ellenbrook Lane, not the open fields.
+INSERT INTO post_places (site_id, post_id, place_id, own_card, position) VALUES
+  ('site3', 277, 'stanborough', 0, 1), ('site1', 1087, 'stanborough', 0, 2),
+  ('site4', 277, 'stanborough', 0, 3), ('site4', 409, 'stanborough', 0, 4),
+  ('site1', 1992, 'stanborough', 0, 5),
+
+  ('site3', 287, 'verulamium', 0, 1), ('site3', 470, 'verulamium', 0, 2),
+  ('site4', 412, 'verulamium', 0, 3), ('site4', 278, 'verulamium', 0, 4),
+  ('site1', 1904, 'verulamium', 0, 5),
+
+  ('site4', 263, 'ellenbrook', 0, 1), ('site4', 403, 'ellenbrook', 0, 2),
+  ('site3', 265, 'ellenbrook', 0, 3), ('site1', 1985, 'ellenbrook', 0, 4),
+
+  ('site4', 276, 'alban-way', 0, 1), ('site4', 406, 'alban-way', 0, 2),
+  ('site1', 1966, 'alban-way', 0, 3),
+
+  ('site3', 305, 'swim-centre', 0, 1), ('site4', 418, 'swim-centre', 0, 2),
+  ('site4', 280, 'swim-centre', 0, 3),
+
+  ('site3', 307, 'sports-village', 0, 1), ('site4', 281, 'sports-village', 0, 2),
+  ('site4', 421, 'sports-village', 0, 3), ('site3', 488, 'sports-village', 0, 4),
+  ('site3', 308, 'sports-village', 0, 5),
+
+  ('site3', 312, 'leisure-centre', 0, 1), ('site4', 285, 'leisure-centre', 0, 2),
+  ('site4', 433, 'leisure-centre', 0, 3),
+
+  ('site4', 279, 'gosling', 0, 1), ('site4', 415, 'gosling', 0, 2),
+
+  ('site4', 282, 'westminster-lodge', 0, 1), ('site4', 424, 'westminster-lodge', 0, 2);
+
+-- 7.2 Guides that compare places or cover more than one.
+INSERT INTO post_places (site_id, post_id, place_id, own_card, position) VALUES
+  ('site3', 490, 'stanborough', 1, 1), ('site3', 461, 'stanborough', 1, 2),
+  ('site3', 450, 'stanborough', 1, 3), ('site2', 65, 'stanborough', 1, 4),
+  ('site5', 182, 'stanborough', 1, 5),
+
+  ('site2', 66, 'verulamium', 1, 1), ('site5', 182, 'verulamium', 1, 2),
+
+  ('site3', 256, 'ellenbrook', 1, 1), ('site3', 461, 'ellenbrook', 1, 2),
+  ('site3', 450, 'ellenbrook', 1, 3), ('site5', 182, 'ellenbrook', 1, 4),
+
+  ('site3', 461, 'alban-way', 1, 1), ('site3', 256, 'alban-way', 1, 2),
+  ('site1', 1185, 'alban-way', 1, 3), ('site1', 1076, 'alban-way', 1, 4),
+
+  ('site3', 484, 'swim-centre', 1, 1), ('site1', 84, 'swim-centre', 1, 2),
+
+  ('site3', 455, 'sports-village', 1, 1), ('site1', 2524, 'sports-village', 1, 2),
+  ('site3', 484, 'sports-village', 1, 3), ('site3', 478, 'sports-village', 1, 4),
+  ('site3', 486, 'sports-village', 1, 5), ('site4', 286, 'sports-village', 1, 6),
+  ('site5', 154, 'sports-village', 1, 7), ('site1', 2211, 'sports-village', 1, 8),
+
+  ('site5', 154, 'leisure-centre', 1, 1), ('site1', 84, 'leisure-centre', 1, 2),
+
+  ('site2', 65, 'gosling', 1, 1),
+
+  ('site2', 66, 'westminster-lodge', 1, 1);
+
+-- 7.3 Which card each public post belongs to. The page counts and filters
+-- cards, so a place appears once even when several of its guides match.
+CREATE VIEW card_posts AS
+SELECT p.site_id, p.id AS post_id, pp.place_id,
+  COALESCE('place:' || pp.place_id, p.site_id || '/' || p.id) AS card_id
+FROM posts p
+LEFT JOIN post_places pp
+  ON pp.site_id = p.site_id AND pp.post_id = p.id AND pp.own_card = 0
+WHERE p.isPublic = 1;
+
+-- 7.4 A menu item that lists every place.
+INSERT INTO topics (topic_id, name, description, sort_order, in_menu) VALUES
+  ('places', 'Places', 'Parks, paths and sports centres, each with all its guides together.', 8, 1);
+
+INSERT INTO post_topics (site_id, post_id, topic_id)
+SELECT site_id, post_id, 'places' FROM post_places WHERE own_card = 0;
