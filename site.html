@@ -74,40 +74,120 @@
         cursor: default;
       }
 
-      /* An open place takes the whole row, so its guides are easy to read. */
-      .place:has(details[open]) {
-        grid-column: 1 / -1;
-      }
-
-      .place:has(details[open]) img {
-        max-width: 360px;
-      }
-
-      .place summary {
-        color: var(--blue);
+      .open-place {
+        background: var(--green);
+        border: 0;
+        border-radius: 999px;
+        color: white;
         cursor: pointer;
+        font: inherit;
         font-weight: bold;
+        padding: 8px 16px;
       }
 
-      .place summary:focus-visible {
+      .open-place:focus-visible,
+      .close:focus-visible {
         outline: 3px solid var(--blue);
         outline-offset: 2px;
       }
 
+      /* A place opens over the page, so the cards behind it never move. */
+      html {
+        scrollbar-gutter: stable;
+      }
+
+      html:has(dialog[open]) {
+        overflow: hidden;
+      }
+
+      .place-window {
+        background: var(--bg);
+        border: 0;
+        border-radius: 16px;
+        color: var(--text);
+        max-height: 90vh;
+        max-width: 860px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0;
+        width: calc(100% - 24px);
+      }
+
+      .place-window::backdrop {
+        background: rgb(31 41 55 / 0.6);
+      }
+
+      .place-window .hero {
+        display: block;
+        height: 240px;
+        object-fit: cover;
+        width: 100%;
+      }
+
+      .window-body {
+        padding: 20px 24px 24px;
+      }
+
+      .place-window .meta {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      .window-body h2 {
+        font-size: 1.6rem;
+        margin: 8px 0 4px;
+      }
+
+      .close-row {
+        display: flex;
+        height: 0;
+        justify-content: flex-end;
+        position: sticky;
+        top: 12px;
+        z-index: 1;
+      }
+
+      .close {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--text);
+        cursor: pointer;
+        flex: none;
+        font: inherit;
+        font-weight: bold;
+        height: 40px;
+        margin-right: 12px;
+        padding: 0 16px;
+      }
+
+      .no-photo .window-body {
+        padding-top: 60px;
+      }
+
       .guides {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
         list-style: none;
         margin: 12px 0 0;
         padding: 0;
       }
 
       .guides li {
-        border-top: 1px solid var(--border);
-        padding: 12px 0;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px 18px;
       }
 
-      .guides h3,
-      .guides p {
+      .guides h4 {
+        font-size: 1.05rem;
         margin: 0 0 4px;
+      }
+
+      .guides p {
+        margin: 8px 0 0;
       }
 
       .site-note {
@@ -141,6 +221,8 @@
         summaries and the place descriptions, and posts whose text we changed start with a "Note from this site".
       </footer>
     </main>
+
+    <dialog class="place-window" id="place-window" aria-labelledby="place-name"></dialog>
 
     <script>
       // topic: a topic_id, or null for all posts. need and town: a label_id or null.
@@ -325,12 +407,17 @@
         return `<div class="meta">From ${Loader.escapeHtml(row.site_title)}, ${Loader.escapeHtml(Loader.formatDate(row.date))}</div>`;
       }
 
-      function cardHtml({ image, credit, labels, title, body, className = '' }) {
+      function labelsHtml(labels) {
+        return `<div class="badges">${(labels ? labels.split('|') : [])
+          .map((l) => `<span class="pill tag label">${Loader.escapeHtml(l)}</span>`).join(' ')}</div>`;
+      }
+
+      function cardHtml({ image, credit, labels, title, body }) {
         return `
-          <article class="card ${className}">
+          <article class="card">
             ${image ? `<img src="${Loader.escapeHtml(image)}" alt="" loading="lazy" />` : ''}
             ${credit ? `<div class="meta">Photo: ${Loader.escapeHtml(credit)}</div>` : ''}
-            <div class="badges">${(labels ? labels.split('|') : []).map((l) => `<span class="pill tag label">${Loader.escapeHtml(l)}</span>`).join(' ')}</div>
+            ${labelsHtml(labels)}
             <h2>${Loader.escapeHtml(title || '(untitled)')}</h2>
             ${body}
           </article>
@@ -347,32 +434,54 @@
       }
 
       function placeCard(row) {
-        const guides = findGuides(row.place_id);
-        const inside = guides.filter((g) => !g.own_card);
-        const shared = guides.filter((g) => g.own_card);
+        const inside = findGuides(row.place_id).filter((g) => !g.own_card);
         return cardHtml({
           image: row.photo,
           credit: row.credit,
           labels: row.labels,
           title: row.place_name,
-          className: 'place',
           body: `
             <p>${Loader.escapeHtml(row.summary)}</p>
-            <details>
-              <summary>${inside.length} guides to this place</summary>
-              <ul class="guides">${inside.map((g) => {
-                const { note, rest } = splitNote(g.content);
-                return `<li>
-                  <h3>${Loader.escapeHtml(g.title)}</h3>
-                  ${sourceLine(g)}
-                  ${note ? `<p class="site-note">${Loader.escapeHtml(note)}</p>` : ''}
-                  <p>${Loader.escapeHtml(describe(g, rest))}</p>
-                </li>`;
-              }).join('')}</ul>
-              ${shared.length ? `<p class="also">Also covered in: ${shared.map((g) => Loader.escapeHtml(g.title)).join('; ')}.</p>` : ''}
-            </details>
+            <button type="button" class="open-place" data-key="place:${Loader.escapeHtml(row.place_id)}"
+              aria-haspopup="dialog" aria-label="See ${inside.length} guides to ${Loader.escapeHtml(row.place_name)}">See ${inside.length} guides</button>
           `,
         });
+      }
+
+      function guideHtml(guide) {
+        const { note, rest } = splitNote(guide.content);
+        return `<li>
+          <h4>${Loader.escapeHtml(guide.title)}</h4>
+          ${sourceLine(guide)}
+          ${note ? `<p class="site-note">${Loader.escapeHtml(note)}</p>` : ''}
+          <p>${Loader.escapeHtml(describe(guide, rest))}</p>
+        </li>`;
+      }
+
+      function openPlace(placeId) {
+        const place = findCards({ topic: null, need: null, town: null })
+          .find((card) => card.place_id === placeId);
+        if (!place) return;
+        const guides = findGuides(placeId);
+        const inside = guides.filter((g) => !g.own_card);
+        const shared = guides.filter((g) => g.own_card);
+        const box = document.getElementById('place-window');
+        box.classList.toggle('no-photo', !place.photo);
+        box.innerHTML = `
+          <div class="close-row"><button type="button" class="close" data-key="close:">Close</button></div>
+          ${place.photo ? `<img class="hero" src="${Loader.escapeHtml(place.photo)}" alt="" />` : ''}
+          <div class="window-body">
+            ${place.credit ? `<div class="meta">Photo: ${Loader.escapeHtml(place.credit)}</div>` : ''}
+            <h2 id="place-name">${Loader.escapeHtml(place.place_name)}</h2>
+            ${labelsHtml(place.labels)}
+            <p>${Loader.escapeHtml(place.summary)}</p>
+            <h3>${inside.length} guides to this place</h3>
+            <ul class="guides">${inside.map(guideHtml).join('')}</ul>
+            ${shared.length ? `<p class="also">Also covered in: ${shared.map((g) => Loader.escapeHtml(g.title)).join('; ')}.</p>` : ''}
+          </div>
+        `;
+        box.showModal();
+        box.scrollTop = 0;
       }
 
       function renderCards() {
@@ -394,6 +503,8 @@
       }
 
       document.addEventListener('click', (event) => {
+        // A click on the dark area around the window closes it.
+        if (event.target.id === 'place-window') event.target.close();
         const button = event.target.closest('button[data-key]');
         if (!button) return;
         const [kind, value] = button.dataset.key.split(':');
@@ -401,6 +512,8 @@
         if (kind === 'need' || kind === 'town') {
           choose(withFilter(kind, state[kind] === value ? null : value));
         }
+        if (kind === 'place') openPlace(value);
+        if (kind === 'close') document.getElementById('place-window').close();
         if (kind === 'clear') choose({ need: null, town: null });
         if (kind === 'support') {
           choose({ topic: value, need: null, town: null });
