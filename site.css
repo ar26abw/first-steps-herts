@@ -11,7 +11,7 @@
   --green: #1f7a3d;
   --green-dark: #155a2c;
   --green-pale: #e6f1e1;
-  --yellow: #ffc93c;
+  --yellow: #F4C633;
   --yellow-pale: #fff0bd;
   --side: 236px;
 }
@@ -492,8 +492,11 @@ dialog::backdrop {
 footer p {
   color: var(--quiet);
   font-size: 0.93rem;
-  margin-top: 36px;
   max-width: 44em;
+}
+
+footer {
+  margin-top: 36px;
 }
 
 
@@ -688,7 +691,7 @@ footer p {
 }
 
 /* Very small screens, or a phone that is zoomed in: no room for the trail. */
-@media (max-width: 350px) {
+@media (max-width: 385px) {
   .trail {
     display: none;
   }

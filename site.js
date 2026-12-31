@@ -161,7 +161,7 @@ function renderHead(count) {
           <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(293 85) rotate(69)" />
           <use href="#print" x="-10" y="-21" width="20" height="40" transform="translate(317 39) rotate(48)" />
         </svg>
-        <h1>New to Hatfield?</h1>
+        <h1>Exploring Hatfield?</h1>
         <p>Find something active to do this week, even if you're a beginner, on a budget or going alone.</p>
       </div>
     `;
