@@ -123,9 +123,14 @@ WHERE site_id = 'site4' AND id = 427
   AND INSTR(content, '<h3 class="wp-block-heading">Quick info</h3>') > 0;
 
 -- 2.3 The Sports Village is on the de Havilland campus, not College Lane.
+-- Hatfield Leisure Centre has no pool: Better's page for it lists none, and
+-- site1/84 and site3/474 both put the pool at Hatfield Swim Centre.
 UPDATE posts SET content =
-  '<p class="site-note"><strong>Note from this site:</strong> We corrected the Sports Village address. The original post said College Lane Campus, but it is on de Havilland Campus.</p>'
-  || REPLACE(content, 'College Lane Campus, Hatfield', 'de Havilland Campus, Hatfield')
+  '<p class="site-note"><strong>Note from this site:</strong> We corrected the Sports Village address. The original post said College Lane Campus, but it is on de Havilland Campus. We also removed swimming from Hatfield Leisure Centre, because the pool is at Hatfield Swim Centre, a different building.</p>'
+  || REPLACE(
+       REPLACE(content, 'College Lane Campus, Hatfield', 'de Havilland Campus, Hatfield'),
+       'Gym equipment, swimming, and badminton court bookings',
+       'Gym equipment and badminton court bookings')
 WHERE site_id = 'site5' AND id = 154;
 
 -- 2.4 This post ends with the writer's working notes ("SEO keywords"). Cut
