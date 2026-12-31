@@ -133,6 +133,14 @@ UPDATE posts SET content =
        'Gym equipment and badminton court bookings')
 WHERE site_id = 'site5' AND id = 154;
 
+-- 2.3b Two posts disagree about where to hire boats at Stanborough Park. Better,
+-- which runs the hire, says the North Lake (checked 31 December 2026). The
+-- author's text is untouched.
+UPDATE posts SET content =
+  '<p class="site-note"><strong>Note from this site:</strong> This post says rowing boats and pedalos are hired on the South Lake. Better, which runs the hire, says the boathouse is on the North Lake and opens in the warmer months.</p>'
+  || content
+WHERE site_id = 'site1' AND id = 1992;
+
 -- 2.4 This post ends with the writer's working notes ("SEO keywords"). Cut
 -- those and leave the authors' list of venues as they wrote it.
 UPDATE posts SET content =
