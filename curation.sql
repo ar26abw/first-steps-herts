@@ -125,12 +125,20 @@ WHERE site_id = 'site4' AND id = 427
 -- 2.3 The Sports Village is on the de Havilland campus, not College Lane.
 -- Hatfield Leisure Centre has no pool: Better's page for it lists none, and
 -- site1/84 and site3/474 both put the pool at Hatfield Swim Centre.
+-- The NRG and PureGym pictures look AI-made and show prices on the signs, so he
+-- could take them for real photos (2.3a). The prices stay in the text.
 UPDATE posts SET content =
-  '<p class="site-note"><strong>Note from this site:</strong> We corrected the Sports Village address. The original post said College Lane Campus, but it is on de Havilland Campus. We also removed swimming from Hatfield Leisure Centre, because the pool is at Hatfield Swim Centre, a different building.</p>'
+  '<p class="site-note"><strong>Note from this site:</strong> We corrected the Sports Village address. The original post said College Lane Campus, but it is on de Havilland Campus. We also removed swimming from Hatfield Leisure Centre, because the pool is at Hatfield Swim Centre, a different building. We removed two gym pictures that looked computer-made.</p>'
   || REPLACE(
        REPLACE(content, 'College Lane Campus, Hatfield', 'de Havilland Campus, Hatfield'),
        'Gym equipment, swimming, and badminton court bookings',
        'Gym equipment and badminton court bookings')
+WHERE site_id = 'site5' AND id = 154;
+
+-- 2.3a
+UPDATE posts SET content = REPLACE(REPLACE(content,
+  '<figure class="wp-block-image size-large"><img src="site5/images/nrg-gym-hatfield-exterior-and-fitness-facilities-6af2105dd4636.png" alt="NRG Gym Hatfield sign, 24/7 access, memberships from £24.95 per month" class="wp-image-225"/></figure>', ''),
+  '<figure class="wp-block-image size-large"><img src="site5/images/puregym-hatfield-gym-exterior-and-facilities-6af21f52bb855.png" alt="People entering PureGym Hatfield beside a TK Maxx store" class="wp-image-256"/></figure>', '')
 WHERE site_id = 'site5' AND id = 154;
 
 -- 2.3b Two posts disagree about where to hire boats at Stanborough Park. Better,
@@ -141,12 +149,17 @@ UPDATE posts SET content =
   || content
 WHERE site_id = 'site1' AND id = 1992;
 
--- 2.4 This post ends with the writer's working notes ("SEO keywords"). Cut
--- those and leave the authors' list of venues as they wrote it.
+-- 2.4 This post starts with a menu of 15 sports from the old blog and ends with
+-- the writer's working notes ("SEO keywords"). Cut both and leave the authors'
+-- list of venues as they wrote it.
 UPDATE posts SET content =
-  '<p class="site-note"><strong>Note from this site:</strong> We removed working notes from the end of this post. The list of venues is unchanged.</p>'
-  || SUBSTR(content, 1, INSTR(content, '<h2 class="wp-block-heading">Simple football ground diagram</h2>') - 1)
+  '<p class="site-note"><strong>Note from this site:</strong> We removed an old menu from the start of this post and working notes from the end. The list of venues is unchanged.</p>'
+  || SUBSTR(content,
+       INSTR(content, '<h2 class="wp-block-heading">1. Hatfield Football Academy</h2>'),
+       INSTR(content, '<h2 class="wp-block-heading">Simple football ground diagram</h2>')
+         - INSTR(content, '<h2 class="wp-block-heading">1. Hatfield Football Academy</h2>'))
 WHERE site_id = 'site5' AND id = 205
+  AND INSTR(content, '<h2 class="wp-block-heading">1. Hatfield Football Academy</h2>') > 0
   AND INSTR(content, '<h2 class="wp-block-heading">Simple football ground diagram</h2>') > 0;
 
 -- 2.5 The dated events are over. Keep only the weekly campus walk, which has
@@ -156,6 +169,18 @@ UPDATE posts SET content =
   || SUBSTR(content, INSTR(content, '<h3 class="wp-block-heading">Campus Wellness Walk</h3>'))
 WHERE site_id = 'site5' AND id = 135
   AND INSTR(content, '<h3 class="wp-block-heading">Campus Wellness Walk</h3>') > 0;
+
+
+-- 2.6 Two map links lost their "&" signs when the blog was exported, so Google
+-- Maps could not read them. Only the addresses behind the links change.
+UPDATE posts SET content =
+  REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(content,
+    '?api=1andquery=', '?api=1&amp;query='),
+    '?api=1andorigin=', '?api=1&amp;origin='),
+    'anddestination=', '&amp;destination='),
+    'andtravelmode=', '&amp;travelmode='),
+    'andtransit_mode=', '&amp;transit_mode=')
+WHERE site_id = 'site3' AND id = 307;
 
 
 -- ============================================================
