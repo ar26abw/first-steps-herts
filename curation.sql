@@ -484,6 +484,16 @@ INSERT OR IGNORE INTO post_labels (site_id, post_id, label_id) VALUES
   ('site2', 66, 'st-albans'), ('site3', 287, 'st-albans'),
   ('site3', 283, 'hertford');
 
+-- 6.6b Found while reading every post for the facts in section 8: these welcome
+-- beginners or are free, but nothing had marked them. Active Students is free
+-- according to site1/2537, and the two posts here are about the same sessions.
+INSERT OR IGNORE INTO post_labels (site_id, post_id, label_id) VALUES
+  ('site1', 1185, 'beginner'), ('site1', 2524, 'beginner'), ('site3', 478, 'beginner'),
+  ('site3', 482, 'beginner'), ('site3', 484, 'beginner'), ('site3', 490, 'beginner'),
+  ('site4', 279, 'beginner'), ('site4', 285, 'beginner'), ('site4', 286, 'beginner'),
+  ('site4', 424, 'beginner'), ('site4', 436, 'beginner'),
+  ('site4', 283, 'free'), ('site4', 427, 'free'), ('site4', 439, 'free');
+
 -- 6.7 Everything labelled free also belongs under "Free & low cost". Free walks,
 -- runs and parks were only under "Walks & parks", so someone looking for free
 -- things missed them. Support services are free too, but keep their own link.
@@ -624,3 +634,488 @@ INSERT INTO topics (topic_id, name, description, sort_order, in_menu) VALUES
 
 INSERT INTO post_topics (site_id, post_id, topic_id)
 SELECT site_id, post_id, 'places' FROM post_places WHERE own_card = 0;
+
+
+-- ============================================================
+-- 8. FACTS: can he afford it, reach it and go alone?
+-- ============================================================
+-- Shown first when a card is opened. Every public post was read for these. The
+-- answer is our short wording, and quote is the author's sentence it rests on,
+-- so each fact can be checked against its post ("…" joins two sentences).
+--
+-- No answer (NULL) means we looked and no post says, so the page tells him to
+-- check before he goes. No row means the question does not fit, such as how to
+-- travel to a list of discount tips.
+--
+-- A fact may come from another post about the same thing: the cycling card needs
+-- a bike, and a different post says the campus lends them free.
+CREATE TABLE facts (
+  card_id TEXT NOT NULL,  -- as in card_posts
+  kind    TEXT NOT NULL CHECK (kind IN ('cost', 'travel', 'beginner', 'alone')),
+  answer  TEXT,
+  site_id TEXT,
+  post_id INTEGER,
+  quote   TEXT,
+  PRIMARY KEY (card_id, kind),
+  CHECK ((answer IS NULL) = (quote IS NULL) AND (answer IS NULL) = (post_id IS NULL))
+);
+
+INSERT INTO facts (card_id, kind, answer, site_id, post_id, quote) VALUES
+  ('place:stanborough', 'cost', 'Free to enter. Check prices for boats and water sports.',
+    'site5', 182, 'Free park entry'),
+  ('place:stanborough', 'travel', 'Uno buses from Hatfield. Allow 20 to 35 minutes from College Lane.',
+    'site3', 277, 'Uno buses between Hatfield and Welwyn Garden City serve the Stanborough Road corridor … From College Lane allow roughly 20–35 minutes'),
+  ('place:stanborough', 'beginner', 'Yes, for paddleboarding. The lake is calm and sheltered.',
+    'site4', 409, 'The lake is calm and sheltered, which makes it beginner friendly'),
+  ('place:stanborough', 'alone', 'For paddleboarding, a guide suggests going with a friend.',
+    'site4', 409, 'Go with a friend, it is much more fun when you both fall in'),
+
+  ('place:verulamium', 'cost', 'Free to enter. Museum tickets are extra.',
+    'site3', 287, 'park entry is free … museum tickets apply'),
+  ('place:verulamium', 'travel', 'Bus from Hatfield to St Albans, often the Uno 602, then walk.',
+    'site3', 287, 'Bus from Hatfield to St Albans (Uno 602 is a common link), then walk'),
+  ('place:verulamium', 'beginner', 'Yes. A guide to walking here says it suits everyone.',
+    'site4', 412, 'Level: Everyone'),
+  ('place:verulamium', 'alone', NULL, NULL, NULL, NULL),
+
+  ('place:ellenbrook', 'cost', 'Free.',
+    'site4', 263, 'It’s free to visit'),
+  ('place:ellenbrook', 'travel', 'Walk from de Havilland. From College Lane, take the shuttle or a short bus first.',
+    'site3', 256, 'Ellenbrook Fields and the Alban Way are walkable from de Havilland; from College Lane use the shuttle or a short bus or bike hop'),
+  ('place:ellenbrook', 'beginner', 'Yes. Mostly flat, so it suits all fitness levels.',
+    'site4', 263, 'Paths are mostly flat, so it suits all fitness levels'),
+  ('place:ellenbrook', 'alone', NULL, NULL, NULL, NULL),
+
+  ('place:alban-way', 'cost', 'Free.',
+    'site4', 406, 'The Alban Way is a lovely, free route'),
+  ('place:alban-way', 'travel', 'Walk from de Havilland. From College Lane, take the shuttle or a short bus first.',
+    'site3', 256, 'Ellenbrook Fields and the Alban Way are walkable from de Havilland; from College Lane use the shuttle or a short bus or bike hop'),
+  ('place:alban-way', 'beginner', 'Yes. It is flat and has no traffic.',
+    'site4', 276, 'Flat and traffic-free, so it is great for beginners and cyclists'),
+  ('place:alban-way', 'alone', NULL, NULL, NULL, NULL),
+
+  ('place:swim-centre', 'cost', 'No long contract, but the guides do not give prices.',
+    'site4', 280, 'Flexible options with no long contract'),
+  ('place:swim-centre', 'travel', 'Local bus from College Lane towards The Galleria, then walk to Lemsford Road.',
+    'site3', 305, 'From College Lane, take a local bus towards The Galleria / town centre and walk to Lemsford Road'),
+  ('place:swim-centre', 'beginner', 'Yes. Lanes are split by speed, so you can stay in the slow one.',
+    'site4', 418, 'Expect lane swimming sessions split by speed, so you can stay in the slow lane without feeling rushed'),
+  ('place:swim-centre', 'alone', NULL, NULL, NULL, NULL),
+
+  ('place:sports-village', 'cost', 'Membership or pay as you go. Check current prices.',
+    'site2', 232, 'with membership and pay-as-you-go options'),
+  ('place:sports-village', 'travel', 'On de Havilland campus. The shuttle from College Lane is free with your student ID.',
+    'site1', 2524, 'a regular free shuttle bus between College Lane and de Havilland. All you need to do is show your student ID'),
+  ('place:sports-village', 'beginner', 'Yes, for climbing. You usually need an induction or taster first.',
+    'site4', 421, 'beginners are welcome. You will usually need an induction or taster session first'),
+  ('place:sports-village', 'alone', 'For climbing, a guide suggests going with a friend.',
+    'site4', 421, 'Go with a friend so you can take turns'),
+
+  ('place:leisure-centre', 'cost', 'Pay as you go, a day pass or membership. Check current prices.',
+    'site3', 312, 'Membership, pay-as-you-go, and day-pass options are listed by the operator'),
+  ('place:leisure-centre', 'travel', NULL, NULL, NULL, NULL),
+  ('place:leisure-centre', 'beginner', 'Yes, for badminton. You do not need to be an expert.',
+    'site4', 285, 'a good way to enjoy sport without needing to be an expert'),
+  ('place:leisure-centre', 'alone', 'The badminton guides are about booking a court with friends.',
+    'site4', 285, 'a handy place to book a badminton court with friends'),
+
+  ('place:gosling', 'cost', 'Some sessions may be expensive. Check prices first.',
+    'site4', 279, 'some sessions may be expensive'),
+  ('place:gosling', 'travel', NULL, NULL, NULL, NULL),
+  ('place:gosling', 'beginner', 'Yes. Activities suit beginners and experienced players.',
+    'site4', 279, 'suitable for beginners as well as experienced sports players'),
+  ('place:gosling', 'alone', 'The guides suggest it for groups of friends.',
+    'site4', 279, 'Great for groups of friends wanting to try new sports'),
+
+  ('place:westminster-lodge', 'cost', NULL, NULL, NULL, NULL),
+  ('place:westminster-lodge', 'travel', NULL, NULL, NULL, NULL),
+  ('place:westminster-lodge', 'beginner', 'Yes. The fitness classes suit beginners.',
+    'site4', 424, 'Level: Beginner to intermediate'),
+  ('place:westminster-lodge', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site1/54', 'beginner', 'Yes. It is for people joining their first gym.',
+    'site1', 54, 'Every regular gym-goer started as a beginner'),
+
+  ('site1/1076', 'travel', 'Local buses link Hatfield with Welwyn Garden City and St Albans.',
+    'site1', 1076, 'local buses connect the town with Welwyn Garden City and St Albans'),
+
+  ('site1/1104', 'cost', 'Ticketed. Check current prices.',
+    'site3', 267, 'The park and gardens are ticketed and open seasonally'),
+  ('site1/1104', 'travel', 'By bus or on foot from the University. It is close to Hatfield station.',
+    'site1', 1104, 'The estate is close to Hatfield railway station … within reach of the University by bus or on foot'),
+  ('site1/1104', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site1/1181', 'cost', 'Walking is free. Check for parking charges.',
+    'site1', 1181, 'A walk is free, flexible and good for your body and mind'),
+  ('site1/1181', 'travel', 'Most are easy to reach by train or bus.',
+    'site1', 1181, 'most are easy to reach by train or bus'),
+  ('site1/1181', 'beginner', 'Yes. Three of the walks are flat.',
+    'site1', 1181, 'All three are flat and friendly, so they suit beginners'),
+  ('site1/1181', 'alone', 'Take a friend, or tell someone where you are going.',
+    'site1', 1181, 'A friend, or let someone know where you’re going'),
+
+  ('site1/1185', 'cost', 'You need a bike. The campus scheme lends one free for 2 hours.',
+    'site1', 2537, 'The Active Ride scheme offers free bike hire for 2 hours'),
+  ('site1/1185', 'travel', 'The Alban Way starts in Hatfield, so it is near the University.',
+    'site1', 1185, 'The Alban Way follows a former railway line between Hatfield and St Albans, so it’s a good first ride for students living near the University'),
+  ('site1/1185', 'beginner', 'Yes. Start with a short, flat ride.',
+    'site1', 1185, 'Start with a short ride on a flat route'),
+  ('site1/1185', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site1/1189', 'cost', 'parkrun is free. Many courts are pay as you go.',
+    'site1', 1189, 'parkrun holds free, weekly timed 5k events … Many local leisure centres and community courts offer pay-as-you-go sessions'),
+  ('site1/1189', 'beginner', 'Yes. You do not need to be an expert.',
+    'site1', 1189, 'you don’t need to be an expert to take part'),
+  ('site1/1189', 'alone', 'The post says not to worry about being the newest person.',
+    'site1', 1189, 'Don’t worry about being the newest person, because most clubs are glad to see new faces'),
+
+  ('site1/2211', 'cost', NULL, NULL, NULL, NULL),
+  ('site1/2211', 'travel', 'Inside the Sports Village on de Havilland campus.',
+    'site1', 2211, 'Café Sport is located at Herts Sports Village on Mosquito Way'),
+
+  ('site1/2221', 'cost', NULL, NULL, NULL, NULL),
+  ('site1/2221', 'travel', 'On de Havilland campus, opposite the Weston Auditorium.',
+    'site1', 2221, 'a relaxed café on the de Havilland campus, opposite the Weston Auditorium'),
+
+  ('site1/2524', 'cost', NULL, NULL, NULL, NULL),
+  ('site1/2524', 'travel', 'On both campuses. The shuttle between them is free with your student ID.',
+    'site1', 2524, 'a regular free shuttle bus between College Lane and de Havilland. All you need to do is show your student ID'),
+  ('site1/2524', 'beginner', 'Yes. The sports clubs take complete beginners.',
+    'site1', 2524, 'complete beginners who simply want to try something new and make friends'),
+  ('site1/2524', 'alone', 'The post says the gyms suit solo sessions. It does not say about the clubs.',
+    'site1', 2524, 'Whether you prefer focused solo sessions or the buzz of group exercise'),
+
+  ('site1/2537', 'cost', 'Free, with no sign-up fee.',
+    'site1', 2537, 'free, friendly and inclusive activities open to everyone, with no sign-up fees'),
+  ('site1/2537', 'travel', 'Sessions run on both campuses.',
+    'site1', 2537, 'social fitness sessions across both campuses'),
+  ('site1/2537', 'beginner', 'Yes. Made for complete beginners as well as regular players.',
+    'site1', 2537, 'these sessions are designed for complete beginners as well as regular players'),
+  ('site1/2537', 'alone', 'You can just turn up. The post also suggests going with a flatmate.',
+    'site1', 2537, 'You can just turn up when it suits you … Go with a flatmate or coursemate'),
+
+  ('site2/65', 'cost', 'parkrun is free. Some activities at Gosling need payment.',
+    'site2', 65, 'a free weekly 5K … Some activities require booking or payment'),
+  ('site2/65', 'travel', NULL, NULL, NULL, NULL),
+  ('site2/65', 'beginner', NULL, NULL, NULL, NULL),
+  ('site2/65', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site2/66', 'cost', 'Verulamium Park is free to enter. Check prices for the sports centres.',
+    'site3', 287, 'park entry is free'),
+  ('site2/66', 'travel', NULL, NULL, NULL, NULL),
+  ('site2/66', 'beginner', NULL, NULL, NULL, NULL),
+  ('site2/66', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site2/232', 'cost', 'The Sports Village has membership and pay as you go. Check gym prices.',
+    'site2', 232, 'with membership and pay-as-you-go options'),
+  ('site2/232', 'travel', NULL, NULL, NULL, NULL),
+  ('site2/232', 'beginner', NULL, NULL, NULL, NULL),
+  ('site2/232', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/256', 'cost', 'Free, except Hatfield Park, which is ticketed.',
+    'site3', 256, 'Walking is free, flexible and easy with friends … Hatfield Park woodland walks — ticketed'),
+  ('site3/256', 'travel', 'Walk from de Havilland. From College Lane, take the shuttle or a short bus first.',
+    'site3', 256, 'Ellenbrook Fields and the Alban Way are walkable from de Havilland; from College Lane use the shuttle or a short bus or bike hop'),
+  ('site3/256', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/256', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/267', 'cost', 'Ticketed. Check current prices.',
+    'site3', 267, 'The park and gardens are ticketed and open seasonally'),
+  ('site3/267', 'travel', 'By bus or on foot from the University. It is close to Hatfield station.',
+    'site1', 1104, 'The estate is close to Hatfield railway station … within reach of the University by bus or on foot'),
+  ('site3/267', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/267', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/275', 'cost', 'Free.',
+    'site3', 275, 'It is free, local and low-pressure'),
+  ('site3/275', 'travel', 'Short walk from de Havilland. From College Lane, about 10 to 20 minutes by bus or bike.',
+    'site3', 275, 'From de Havilland campus it is a short walk or bike ride along Ellenbrook Lane. From College Lane, take a bus towards Ellenbrook / St Albans Road or cycle via local roads — typically 10–20 minutes'),
+  ('site3/275', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/275', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/279', 'cost', 'Free.',
+    'site3', 279, 'It is free, close and low-effort'),
+  ('site3/279', 'travel', 'Short bus ride from College Lane.',
+    'site3', 279, 'From College Lane it is a short bus ride or a longer walk/cycle across town'),
+  ('site3/279', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/279', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/281', 'cost', 'Free.',
+    'site3', 281, 'It is free, peaceful and dense woodland'),
+  ('site3/281', 'travel', 'Bus or train to Welwyn Garden City, then walk. Allow 25 to 40 minutes before the walk.',
+    'site3', 281, 'Travel to Welwyn Garden City by Uno bus or train from Hatfield, then walk into the wood … the journey is typically 25–40 minutes plus a walk into the trees'),
+  ('site3/281', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/281', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/283', 'cost', 'Parking is charged. The post does not say if entry is free.',
+    'site3', 283, 'Parking is pay-and-display'),
+  ('site3/283', 'travel', 'Train to Hertford North, then about 1 km on foot. Allow a longer trip.',
+    'site3', 283, 'trains to Hertford North leave a walk of about 1 km … From College Lane allow a longer trip'),
+  ('site3/283', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/283', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/285', 'cost', 'Free to enter, with no membership fee for casual use.',
+    'site3', 285, 'one free-to-enter site … without a membership fee for casual park use'),
+  ('site3/285', 'travel', 'Bus or train to Welwyn Garden City, then a local bus. Allow half an hour or more.',
+    'site3', 285, 'Go to Welwyn Garden City by Uno bus or train from Hatfield, then continue to Beehive Lane in the south of the town (bike or local bus) … Expect around half an hour or more from College Lane'),
+  ('site3/285', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/285', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/290', 'cost', 'Included in some student memberships. Check prices and joining fees.',
+    'site3', 290, 'Access is included in Oval, Duo Gym and All Inclusive student memberships'),
+  ('site3/290', 'travel', 'On College Lane campus. Take the shuttle from de Havilland.',
+    'site3', 290, 'The Oval is on College Lane. From de Havilland, use the university shuttle'),
+  ('site3/290', 'beginner', 'Watch the induction video before your first visit.',
+    'site3', 290, 'Watch the induction video before your first visit'),
+  ('site3/290', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/297', 'cost', 'From £20.99 a month off-peak, plus a £15 joining fee, when listed in 2026. No contract.',
+    'site5', 154, 'Off-Peak £20.99/month … each plus a £15 joining fee. All plans are no contract'),
+  ('site3/297', 'travel', 'Inside the Galleria. Take a local bus from College Lane.',
+    'site3', 305, 'From College Lane, take a local bus towards The Galleria'),
+  ('site3/297', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/297', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/299', 'cost', 'From £24.95 a month plus a £2.99 joining fee, or day passes from £7.99, when listed in 2026.',
+    'site5', 154, 'From £24.95 per month, plus a £2.99 joining fee … Day passes are also available from £7.99'),
+  ('site3/299', 'travel', 'On Beaconsfield Road. The post gives no route.',
+    'site3', 299, 'Beaconsfield Court, Beaconsfield Road, Hatfield'),
+  ('site3/299', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/299', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/303', 'cost', 'No contract. Check current prices.',
+    'site3', 303, 'flexible, no-contract training'),
+  ('site3/303', 'travel', 'Uno bus to Welwyn Garden City, then a short walk.',
+    'site3', 303, 'Uno buses towards Welwyn Garden City (for example the 653 corridor) stop near the town centre; the Howard Centre is a short walk from the bus station'),
+  ('site3/303', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/303', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/310', 'cost', 'The court is free for students. The 3G pitch costs extra.',
+    'site3', 310, 'The College Lane MUGA is listed as free for students. 3G pitch hire is separately charged'),
+  ('site3/310', 'travel', 'On College Lane campus.',
+    'site3', 310, 'College Lane Campus, University of Hertfordshire, Hatfield'),
+  ('site3/310', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/310', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/450', 'cost', 'Ellenbrook Fields is free. Hatfield Park is ticketed.',
+    'site3', 450, 'It is free to enter and ideal for a long stroll … Entry is ticketed for the gardens, park and woodland walks'),
+  ('site3/450', 'travel', 'Ellenbrook Fields is next to de Havilland campus. Trains and buses serve the area around Stanborough Park.',
+    'site3', 450, 'next to the de Havilland campus … trains to Welwyn Garden City and local buses also serve the area'),
+  ('site3/450', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/450', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/455', 'cost', 'Student memberships are sold for both gyms. Students can hire the outdoor court (MUGA) for free.',
+    'site3', 455, 'student plans are sold through sport.herts.ac.uk … Students can also hire the MUGA at the Oval for free'),
+  ('site3/455', 'travel', 'One on each campus. Use the shuttle between them.',
+    'site3', 455, 'if you train at the Sports Village from College Lane, use the university Park and Ride / shuttle where available'),
+  ('site3/455', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/455', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/458', 'cost', 'The walks and parkrun are free.',
+    'site3', 458, 'Ellenbrook Fields, Roe Hill Park, Howe Dell Woods and the Alban Way cost nothing to use … it is free, and you can walk, jog or run'),
+
+  ('site3/461', 'cost', 'Free.',
+    'site3', 461, 'Easy, free, and a proper break from campus'),
+  ('site3/461', 'travel', 'Join the Alban Way at Ellenbrook Lane in Hatfield.',
+    'site3', 461, 'You can join it at points such as Ellenbrook Lane in Hatfield'),
+  ('site3/461', 'beginner', 'Yes. The Alban Way is mostly flat and paved.',
+    'site3', 461, 'The surface is mostly flat and paved, so it suits beginners'),
+  ('site3/461', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/468', 'cost', 'Free.',
+    'site3', 468, 'Both are free to enter'),
+  ('site3/468', 'travel', 'For Sherrardspark Wood, take a train to Welwyn Garden City and walk in. No route is given for Heartwood Forest.',
+    'site3', 468, 'You can reach it by train to Welwyn Garden City and walking in'),
+  ('site3/468', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/468', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/472', 'cost', 'Parking is charged. The post does not say if entry is free.',
+    'site3', 472, 'Parking charges apply'),
+  ('site3/472', 'travel', 'Train to Hertford North, then about 1 km on foot. Allow a longer trip.',
+    'site3', 283, 'trains to Hertford North leave a walk of about 1 km … From College Lane allow a longer trip'),
+  ('site3/472', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/472', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/474', 'cost', NULL, NULL, NULL, NULL),
+
+  ('site3/476', 'beginner', 'Yes. Start with two or three short visits.',
+    'site3', 476, 'Aim for two or three short visits of 30–40 minutes'),
+  ('site3/476', 'alone', 'Yes. The post expects solo visits, or go with a flatmate if it helps.',
+    'site3', 476, 'after the first few solo visits … Go with a flatmate if that helps you turn up'),
+
+  ('site3/478', 'cost', 'Included in many student memberships. Check your plan.',
+    'site3', 478, 'many student memberships include group exercise'),
+  ('site3/478', 'travel', 'At the Sports Village on de Havilland campus.',
+    'site3', 478, 'Hertfordshire Sports Village on the de Havilland campus runs a large class programme'),
+  ('site3/478', 'beginner', 'Yes. You can go at your own level.',
+    'site3', 478, 'You do not need to keep up with the fittest person in the room'),
+  ('site3/478', 'alone', 'You join a group with a coach. Introduce yourself if you are new.',
+    'site3', 478, 'a coach and a room full of people working at their own level … introduce yourself to the instructor if you are new'),
+
+  ('site3/480', 'cost', 'No equipment to buy.',
+    'site3', 480, 'it needs no equipment'),
+  ('site3/480', 'travel', 'In your own room or kitchen.',
+    'site3', 480, 'A short bodyweight session in your room or kitchen still counts'),
+
+  ('site3/482', 'cost', 'Free tasters at the start of term, then a paid membership.',
+    'site3', 482, 'Look for free taster sessions at the start of term, then buy the relevant Club Sport membership'),
+  ('site3/482', 'travel', 'Teams train on campus.',
+    'site3', 482, 'teams that train on campus'),
+  ('site3/482', 'beginner', 'Yes. Clubs are not only for experienced athletes.',
+    'site3', 482, 'Clubs are open to a range of abilities, not only experienced athletes'),
+  ('site3/482', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/484', 'cost', 'The Sports Village sells student swim memberships. Check prices for both pools.',
+    'site3', 484, 'Student swim-only and wider memberships are available'),
+  ('site3/484', 'travel', 'One pool is on de Havilland campus. The other is on Lemsford Road in Hatfield.',
+    'site3', 484, 'The Sports Village on the de Havilland campus has a 25-metre, eight-lane deck-level pool … Hatfield Swim Centre on Lemsford Road'),
+  ('site3/484', 'beginner', 'Yes. Start in a slower lane.',
+    'site3', 484, 'If you are new to lane swimming, start in a slower lane'),
+  ('site3/484', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/486', 'cost', 'Students can often use the College Lane court for free. Check the booking rules.',
+    'site3', 486, 'students can often hire the MUGA at the Oval for free'),
+  ('site3/486', 'travel', 'There are pitches on both campuses.',
+    'site3', 486, 'new-generation astro pitches on the de Havilland campus. On College Lane, students can often hire the MUGA'),
+  ('site3/486', 'beginner', NULL, NULL, NULL, NULL),
+  ('site3/486', 'alone', 'You need a group. The post suggests asking your flat or course.',
+    'site3', 486, 'Message your flat or course group midweek'),
+
+  ('site3/490', 'cost', 'Free. Register online first.',
+    'site3', 490, 'parkrun is a free, timed 5k every Saturday morning … Register once for free at parkrun.org.uk'),
+  ('site3/490', 'travel', NULL, NULL, NULL, NULL),
+  ('site3/490', 'beginner', 'Yes. You can walk, and a volunteer always finishes last.',
+    'site3', 490, 'You can walk, jog or run, and a volunteer tail walker means nobody finishes last'),
+  ('site3/490', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site3/494', 'travel', 'The team is in the Hutton Hub on College Lane.',
+    'site3', 494, 'The team is based in the Hutton Hub on College Lane'),
+
+  ('site4/283', 'cost', 'Free, with no sign-up fee.',
+    'site1', 2537, 'free, friendly and inclusive activities open to everyone, with no sign-up fees'),
+  ('site4/283', 'travel', 'Sessions run on both campuses.',
+    'site1', 2537, 'social fitness sessions across both campuses'),
+  ('site4/283', 'beginner', 'Yes. No experience needed.',
+    'site4', 283, 'There is no pressure and no experience needed'),
+  ('site4/283', 'alone', 'Yes. You just turn up and meet new people.',
+    'site4', 283, 'You just turn up, have fun and meet new people'),
+
+  ('site4/284', 'cost', NULL, NULL, NULL, NULL),
+  ('site4/284', 'travel', NULL, NULL, NULL, NULL),
+  ('site4/284', 'beginner', 'Some experience helps.',
+    'site4', 430, 'Level: Some experience helps'),
+  ('site4/284', 'alone', 'You play doubles with new people. Contact the club first.',
+    'site4', 430, 'Contact the club before your first visit … Be ready to play doubles with new people'),
+
+  ('site4/286', 'cost', NULL, NULL, NULL, NULL),
+  ('site4/286', 'travel', 'Pitches are at the Sports Village on de Havilland campus.',
+    'site3', 486, 'Hertfordshire Sports Village has outdoor grounds and new-generation astro pitches on the de Havilland campus'),
+  ('site4/286', 'beginner', 'Yes. There are options for every level.',
+    'site4', 286, 'Options for every level, from beginner to competitive'),
+  ('site4/286', 'alone', 'You can join a team or a student session, or book a pitch with friends.',
+    'site4', 286, 'You can join a University team, play casually through student sessions, or book a pitch with friends'),
+
+  ('site4/287', 'beginner', 'Yes. Even a short walk helps.',
+    'site4', 287, 'Even short bursts of movement can lift your mood'),
+
+  ('site4/288', 'cost', 'Free for Herts students.',
+    'site4', 288, 'Support is free and confidential for UH students'),
+
+  ('site4/289', 'cost', NULL, NULL, NULL, NULL),
+  ('site4/289', 'travel', 'Classes are at the Sports Village and local leisure centres.',
+    'site4', 289, 'Classes available at the Hertfordshire Sports Village and local leisure centres'),
+  ('site4/289', 'beginner', 'Yes. Classes suit complete beginners.',
+    'site4', 289, 'Classes suit all levels, including complete beginners'),
+  ('site4/289', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site4/290', 'cost', 'Free, with no membership needed.',
+    'site4', 290, 'Parks and trails near campus are free all year round … No membership or equipment needed'),
+  ('site4/290', 'beginner', 'Yes. The author tagged it for beginners.',
+    'site4', 290, 'tag: Beginner'),
+
+  ('site4/291', 'cost', 'You pay for each visit, with no monthly fee.',
+    'site4', 291, 'with no monthly fee … Only pay for the sessions you use'),
+
+  ('site4/292', 'cost', 'Many gyms charge students less. Bring your student ID.',
+    'site4', 292, 'Many gyms and sports centres near the University offer cheaper memberships for students, so always bring your student ID'),
+
+  ('site4/427', 'cost', 'Free, with no sign-up fee.',
+    'site1', 2537, 'free, friendly and inclusive activities open to everyone, with no sign-up fees'),
+  ('site4/427', 'travel', 'Sessions run on both campuses.',
+    'site1', 2537, 'social fitness sessions across both campuses'),
+  ('site4/427', 'beginner', 'Yes. Lots of people are trying it for the first time.',
+    'site4', 427, 'lots of people are trying something for the first time'),
+  ('site4/427', 'alone', 'You can go alone. Bring a flatmate if you feel nervous.',
+    'site4', 427, 'Bring a flatmate if you feel nervous going alone'),
+
+  ('site4/430', 'cost', NULL, NULL, NULL, NULL),
+  ('site4/430', 'travel', NULL, NULL, NULL, NULL),
+  ('site4/430', 'beginner', 'Some experience helps.',
+    'site4', 430, 'Level: Some experience helps'),
+  ('site4/430', 'alone', 'You play doubles with new people. Contact the club first.',
+    'site4', 430, 'Contact the club before your first visit … Be ready to play doubles with new people'),
+
+  ('site4/436', 'cost', 'You split the cost of the pitch.',
+    'site4', 436, 'Split the pitch cost between everyone'),
+  ('site4/436', 'travel', NULL, NULL, NULL, NULL),
+  ('site4/436', 'beginner', 'Yes. Mixed abilities are fine.',
+    'site4', 436, 'It is casual, so mixed abilities are completely fine'),
+  ('site4/436', 'alone', 'You need a group. The post is about booking a pitch with flatmates.',
+    'site4', 436, 'Booking a five-a-side pitch with flatmates'),
+
+  ('site4/439', 'cost', 'Free. Ellenbrook Fields and the Alban Way cost nothing to use.',
+    'site3', 458, 'Ellenbrook Fields, Roe Hill Park, Howe Dell Woods and the Alban Way cost nothing to use'),
+  ('site4/439', 'travel', 'Both are close to campus.',
+    'site4', 439, 'Places like Ellenbrook Fields and the Alban Way are close to campus'),
+  ('site4/439', 'beginner', 'Yes. It suits everyone.',
+    'site4', 439, 'Level: Everyone'),
+  ('site4/439', 'alone', 'The post suggests walking with a friend.',
+    'site4', 439, 'Walk with a friend'),
+
+  ('site4/445', 'cost', NULL, NULL, NULL, NULL),
+  ('site4/445', 'travel', 'Classes are at the Sports Village and local leisure centres.',
+    'site4', 289, 'Classes available at the Hertfordshire Sports Village and local leisure centres'),
+  ('site4/445', 'beginner', 'Yes. Instructors usually offer easier versions of each pose.',
+    'site4', 445, 'Instructors usually offer easier versions of each pose'),
+  ('site4/445', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site4/448', 'cost', 'Free.',
+    'site4', 448, 'Expect fresh air, a bit of effort and zero cost'),
+  ('site4/448', 'beginner', 'Yes. It suits everyone.',
+    'site4', 448, 'Level: Everyone'),
+
+  ('site4/451', 'cost', 'You pay for each visit. Going often may cost more than a membership.',
+    'site4', 451, 'you pay for each visit and there is nothing to cancel. If you end up going several times a week, a monthly membership may work out cheaper'),
+
+  ('site4/454', 'cost', 'Most local gyms have a student price. Bring your student ID.',
+    'site4', 454, 'Expect most local gyms and leisure centres to offer some kind of student or concession price'),
+
+  ('site5/10', 'cost', 'Free or low cost.',
+    'site5', 10, 'Free / Low-cost student sessions'),
+  ('site5/10', 'travel', NULL, NULL, NULL, NULL),
+  ('site5/10', 'beginner', 'Yes. Open to all skill levels.',
+    'site5', 10, 'Beginner friendly – open to all skill levels'),
+  ('site5/10', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site5/135', 'cost', 'Free.',
+    'site5', 135, 'Cost: Free'),
+  ('site5/135', 'travel', 'Meet outside the Forum on College Lane campus.',
+    'site5', 135, 'Outside the Forum, College Lane Campus'),
+  ('site5/135', 'beginner', NULL, NULL, NULL, NULL),
+  ('site5/135', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site5/154', 'cost', 'From £20.99 a month off-peak, plus a joining fee, when listed in 2026. NRG has day passes from £7.99.',
+    'site5', 154, 'Off-Peak £20.99/month … each plus a £15 joining fee … Day passes are also available from £7.99'),
+
+  ('site5/182', 'cost', 'Ellenbrook Fields and Stanborough Park are free to enter. Check the others.',
+    'site5', 182, 'Cost: Free Best For: Outdoor walking … Cost: Free park entry'),
+  ('site5/182', 'travel', 'Ellenbrook Fields is a 10-minute walk from de Havilland. Stanborough Park is a short Uno bus ride.',
+    'site5', 182, '10-minute walk from de Havilland campus … Short ride on the Uno Bus from campus'),
+  ('site5/182', 'beginner', NULL, NULL, NULL, NULL),
+  ('site5/182', 'alone', NULL, NULL, NULL, NULL),
+
+  ('site5/205', 'cost', NULL, NULL, NULL, NULL),
+  ('site5/205', 'travel', NULL, NULL, NULL, NULL),
+  ('site5/205', 'beginner', NULL, NULL, NULL, NULL),
+  ('site5/205', 'alone', 'The first pitch is best for friends and small teams, the post says.',
+    'site5', 205, 'Best for: Friends, small teams and football leagues');
