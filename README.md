@@ -40,4 +40,5 @@ site5/images/
 | `site.html` | The website |
 | `site.css` | How the site looks |
 | `site.js` | Runs the SQL queries and shows the results |
+| `clean-post.js` | Cleans old blog posts before they are shown |
 | `sandbox.html` | Supplied tool for trying out SQL queries |
