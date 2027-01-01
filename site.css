@@ -336,22 +336,19 @@ h1 {
   margin-top: 4px;
 }
 
-/* The whole card opens the place, not only its name. */
-.open-place {
-  background: none;
-  border: 0;
-  font-weight: bold;
-  padding: 0;
-  text-align: left;
+/* The whole card opens it, not only its name. */
+.open-card {
+  color: inherit;
+  text-decoration: none;
 }
 
-.open-place::after {
+.open-card::after {
   content: "";
   inset: 0;
   position: absolute;
 }
 
-.card:hover .open-place {
+.card:hover .open-card {
   text-decoration: underline;
 }
 
@@ -388,7 +385,7 @@ h1 {
 }
 
 
-/* The window for one place */
+/* The window for one activity or place */
 
 html:has(dialog[open]) {
   overflow: hidden;
@@ -406,7 +403,7 @@ dialog::backdrop {
   background: rgb(28 43 32 / 0.6);
 }
 
-.place-window {
+.card-window {
   border-radius: 16px;
   max-height: 90vh;
   max-width: 780px;
@@ -428,12 +425,9 @@ dialog::backdrop {
   padding: 16px 26px 26px;
 }
 
+/* Without a photo, the name starts below the two buttons. */
 .no-photo .window-body {
-  padding-top: 26px;
-}
-
-.no-photo .window-body h2 {
-  padding-right: 90px;
+  padding-top: 68px;
 }
 
 .window-body h2 {
@@ -448,6 +442,7 @@ dialog::backdrop {
 
 .close-row {
   display: flex;
+  gap: 8px;
   height: 0;
   justify-content: flex-end;
   position: sticky;
@@ -462,8 +457,11 @@ dialog::backdrop {
   flex: none;
   font-weight: bold;
   height: 44px;
-  margin-right: 12px;
   padding: 0 14px;
+}
+
+.close:last-child {
+  margin-right: 12px;
 }
 
 .guides {
@@ -472,15 +470,138 @@ dialog::backdrop {
   padding: 0;
 }
 
-.guides li {
+.guides > li {
   border-top: 1px solid var(--line);
   display: grid;
   gap: 3px;
   padding: 13px 0;
+  scroll-margin-top: 62px;
 }
 
 .guides h4 {
   font-size: 1.06rem;
+}
+
+/* Key facts come before the post, because most of his questions end here. */
+.key-facts {
+  border: 2px solid var(--green);
+  border-radius: 12px;
+  margin: 10px 0 8px;
+  overflow: hidden;
+}
+
+.key-facts dl {
+  margin: 0;
+  padding: 4px 16px;
+}
+
+.key-facts dl div {
+  display: grid;
+  gap: 2px 16px;
+  grid-template-columns: 8em minmax(0, 1fr);
+  padding: 8px 0;
+}
+
+.key-facts dl div + div {
+  border-top: 1px solid var(--line);
+}
+
+.key-facts dt {
+  font-weight: bold;
+}
+
+.key-facts dd {
+  margin: 0;
+}
+
+.key-facts dd b {
+  background: var(--yellow);
+  padding: 0 1px 0 3px;
+}
+
+.unknown {
+  background: var(--yellow-pale);
+  padding: 10px 16px;
+}
+
+.window-body h2:focus {
+  outline: none;
+}
+
+.window-body a {
+  color: var(--green-dark);
+}
+
+.related {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+summary {
+  color: var(--green);
+  cursor: pointer;
+  font-weight: bold;
+  padding: 6px 0;
+}
+
+.hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+
+/* The full post, in this site's style instead of each old blog's */
+
+.post {
+  max-width: 40em;
+  overflow-wrap: break-word;
+}
+
+.post > * {
+  margin: 0 0 12px;
+}
+
+.post h3,
+.post h4,
+.post h5,
+.post h6 {
+  font-size: 1.1rem;
+  line-height: 1.25;
+  margin: 20px 0 6px;
+}
+
+.post ul,
+.post ol {
+  list-style: disc;
+  padding-left: 1.3em;
+}
+
+.post ol {
+  list-style: decimal;
+}
+
+.post li {
+  margin-bottom: 4px;
+}
+
+.post img {
+  border-radius: 12px;
+  display: block;
+  height: auto;
+  max-height: 340px;
+  max-width: 100%;
+}
+
+.post figcaption {
+  color: var(--quiet);
+  font-size: 0.86rem;
+  margin-top: 4px;
 }
 
 .site-note {
@@ -660,6 +781,14 @@ footer {
 
   .window-body {
     padding: 14px 18px 22px;
+  }
+
+  .no-photo .window-body {
+    padding-top: 66px;
+  }
+
+  .key-facts dl div {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Filters slide up from the bottom, close to his thumb. */

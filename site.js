@@ -1,5 +1,6 @@
 // topic: a topic_id, or null for all posts. need and town: a label_id or null.
 const state = { db: null, topic: 'start', need: null, town: null };
+const SITE_NAME = 'First Steps Herts';
 
 function rowsToObjects(result) {
   if (!result || !result[0]) return [];
@@ -52,7 +53,7 @@ function findCards(choice) {
   const { where, params } = buildWhere(choice);
   return query(`
     SELECT c.card_id, c.place_id, pl.name AS place_name, pl.summary, pl.photo, pl.credit,
-      p.title, p.date, p.excerpt, p.content, s.title AS site_title,
+      p.title, p.date, p.excerpt, p.content, p.link, s.title AS site_title,
       (SELECT GROUP_CONCAT(name, '|') FROM (
         SELECT DISTINCT l.name, l.kind, l.sort_order FROM card_posts m
         JOIN post_labels x ON x.site_id = m.site_id AND x.post_id = m.post_id
@@ -77,13 +78,68 @@ function findCards(choice) {
 
 function findGuides(placeId) {
   return query(`
-    SELECT pp.own_card, p.title, p.date, p.excerpt, p.content, s.title AS site_title
+    SELECT pp.own_card, p.site_id || '/' || p.id AS post_key,
+      p.title, p.date, p.excerpt, p.content, p.link, s.title AS site_title
     FROM post_places pp
     JOIN posts p ON p.site_id = pp.site_id AND p.id = pp.post_id
     JOIN sites s ON s.site_id = p.site_id
     WHERE pp.place_id = ? AND p.isPublic = 1
     ORDER BY pp.own_card, pp.position
   `, [placeId]);
+}
+
+// What we know about one card. A fact with no answer is one no post gives.
+function findFacts(cardId) {
+  const facts = {};
+  query('SELECT kind, answer FROM facts WHERE card_id = ?', [cardId])
+    .forEach((fact) => { facts[fact.kind] = fact.answer; });
+  const towns = query(`
+    SELECT DISTINCT l.name, l.sort_order FROM card_posts c
+    JOIN post_labels x ON x.site_id = c.site_id AND x.post_id = c.post_id
+    JOIN labels l ON l.label_id = x.label_id AND l.kind = 'town'
+    WHERE c.card_id = ? ORDER BY l.sort_order
+  `, [cardId]).map((town) => town.name);
+  // The town is only worth asking about for something he would travel to.
+  if (towns.length) facts.town = towns.join(', ');
+  else if (facts.travel === null) facts.town = null;
+  return facts;
+}
+
+// Other cards about the same place, then those sharing the most topics, with
+// the same town deciding between equals. "Start here" and "Places" are left
+// out, because they say nothing about what an activity is like.
+function findRelated(cardId) {
+  return query(`
+    WITH card_topics AS (
+      SELECT DISTINCT c.card_id, x.topic_id FROM card_posts c
+      JOIN post_topics x ON x.site_id = c.site_id AND x.post_id = c.post_id
+      WHERE x.topic_id NOT IN ('start', 'places')
+    ), card_towns AS (
+      SELECT DISTINCT c.card_id, x.label_id FROM card_posts c
+      JOIN post_labels x ON x.site_id = c.site_id AND x.post_id = c.post_id
+      JOIN labels l ON l.label_id = x.label_id AND l.kind = 'town'
+    ), card_places AS (
+      SELECT DISTINCT c.card_id, x.place_id FROM card_posts c
+      JOIN post_places x ON x.site_id = c.site_id AND x.post_id = c.post_id
+    ), points AS (
+      SELECT b.card_id, 5 AS n FROM card_places a JOIN card_places b USING (place_id) WHERE a.card_id = $id
+      UNION ALL
+      SELECT b.card_id, 2 FROM card_topics a JOIN card_topics b USING (topic_id) WHERE a.card_id = $id
+      UNION ALL
+      SELECT b.card_id, 1 FROM card_towns a JOIN card_towns b USING (label_id) WHERE a.card_id = $id
+    )
+    SELECT c.card_id, COALESCE(pl.name, p.title) AS name
+    FROM points
+    JOIN card_posts c ON c.card_id = points.card_id
+    JOIN posts p ON p.site_id = c.site_id AND p.id = c.post_id
+    LEFT JOIN places pl ON pl.place_id = c.place_id
+    WHERE c.card_id <> $id AND EXISTS (
+      SELECT 1 FROM card_topics a JOIN card_topics b USING (topic_id)
+      WHERE a.card_id = $id AND b.card_id = c.card_id)
+    GROUP BY c.card_id
+    ORDER BY SUM(points.n) * 1.0 / COUNT(DISTINCT c.post_id) DESC, p.date DESC, c.card_id
+    LIMIT 3
+  `, { $id: cardId });
 }
 
 // "Start here" is a short list, so filtering it would leave almost nothing.
@@ -198,7 +254,10 @@ function toText(html) {
 
 function describe(row, content) {
   if (row.excerpt && row.excerpt.trim()) return row.excerpt;
-  const text = toText(content);
+  // A heading at the very top only repeats the title, so start after it.
+  const text = toText((content || '')
+    .replace(/<!--.*?-->/gs, '')
+    .replace(/^\s*(<h\d[^>]*>.*?<\/h\d>|<p[^>]*>\s*<strong>[^<]*<\/strong>\s*<br ?\/?>)/s, ''));
   // Stop at the last whole word, so a card never ends in half a word.
   return text.length <= 160 ? text : `${text.slice(0, 160).replace(/[.,;:]?\s+\S*$/, '')}…`;
 }
@@ -223,15 +282,22 @@ function thumbHtml(image, topics) {
   return `<div class="thumb ${best}">${icon(best)}</div>`;
 }
 
+// Each card has its own address, such as #site3/472 or #place:stanborough, so
+// it can be shared, opened in a new tab and reached with the Back button.
+function cardLink(cardId, name, className = '') {
+  return `<a class="${className}" href="#${Loader.escapeHtml(cardId)}">${Loader.escapeHtml(name)}</a>`;
+}
+
 function postCard(row, first) {
   return `<article class="card ${first ? 'first' : ''}">
     ${thumbHtml(firstImageSrc(row.content), row.topics)}
     <div>
       ${first ? '<p>If you only try one thing this week, try this:</p>' : ''}
-      <h2>${Loader.escapeHtml(row.title || '(untitled)')}</h2>
+      <h2>${cardLink(row.card_id, row.title || '(untitled)', 'open-card')}</h2>
       ${factsHtml(row.labels)}
       <p class="about">${Loader.escapeHtml(describe(row, row.content))}</p>
       ${sourceLine(row)}
+      <p class="more">See the details</p>
     </div>
   </article>`;
 }
@@ -241,8 +307,7 @@ function placeCard(row) {
   return `<article class="card">
     ${thumbHtml(row.photo, row.topics)}
     <div>
-      <h2><button type="button" class="open-place" aria-haspopup="dialog"
-        data-key="place:${Loader.escapeHtml(row.place_id)}">${Loader.escapeHtml(row.place_name)}</button></h2>
+      <h2>${cardLink(row.card_id, row.place_name, 'open-card')}</h2>
       ${factsHtml(row.labels)}
       <p class="about">${Loader.escapeHtml(row.summary)}</p>
       <p class="more">See ${inside.length} guides</p>
@@ -250,40 +315,126 @@ function placeCard(row) {
   </article>`;
 }
 
-function guideHtml(guide) {
-  const { note, rest } = splitNote(guide.content);
+const FACTS = [
+  ['cost', 'Cost', 'what it costs'],
+  ['town', 'Where', 'which town it is in'],
+  ['travel', 'Getting there', 'how to get there'],
+  ['beginner', 'For beginners', 'if it suits beginners'],
+  ['alone', 'Going alone', 'if you can go alone'],
+];
+
+function joinWords(words) {
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
+}
+
+// What he asks first. Everything we do not know goes in one line, so the
+// warning is read once instead of five times.
+function keyFactsHtml(cardId) {
+  const facts = findFacts(cardId);
+  const known = FACTS.filter(([kind]) => facts[kind]);
+  const unknown = FACTS.filter(([kind]) => facts[kind] === null);
+  if (!known.length && !unknown.length) return '';
+  const who = cardId.startsWith('place:') ? 'Our guides do' : 'This post does';
+  return `<div class="key-facts">
+    ${known.length ? `<dl>${known.map(([kind, name]) => `<div><dt>${name}</dt>
+      <dd>${Loader.escapeHtml(facts[kind]).replace(/^Free\b/, '<b>Free</b>')}</dd></div>`).join('')}</dl>` : ''}
+    ${unknown.length ? `<p class="unknown"><strong>Check before you go.</strong> ${who} not say
+      ${joinWords(unknown.map(([, , question]) => question))}.</p>` : ''}
+  </div>`;
+}
+
+function fullPostHtml(row, level) {
+  const { note, rest } = splitNote(row.content);
+  return {
+    note: note ? `<p class="site-note">${Loader.escapeHtml(note)}</p>` : '',
+    post: `<div class="post">${cleanPost(rest, level)}</div>
+      ${/^https?:/.test(row.link || '') ? `<p class="source"><a href="${Loader.escapeHtml(row.link)}"
+        target="_blank" rel="noopener">Original post on ${Loader.escapeHtml(row.site_title)}</a> (opens a new tab)</p>` : ''}`,
+  };
+}
+
+function guideHtml(guide, openKey) {
+  const { rest } = splitNote(guide.content);
+  const { note, post } = fullPostHtml(guide, 5);
   return `<li>
     <h4>${Loader.escapeHtml(guide.title)}</h4>
     ${sourceLine(guide)}
-    ${note ? `<p class="site-note">${Loader.escapeHtml(note)}</p>` : ''}
+    ${note}
     <p>${Loader.escapeHtml(describe(guide, rest))}</p>
+    <details ${guide.post_key === openKey ? 'open' : ''}>
+      <summary>Read this guide<span class="hidden">: ${Loader.escapeHtml(guide.title)}</span></summary>
+      ${post}
+    </details>
   </li>`;
 }
 
-function openPlace(placeId) {
-  const place = findCards({ topic: null, need: null, town: null })
-    .find((card) => card.place_id === placeId);
-  if (!place) return;
-  const guides = findGuides(placeId);
+function relatedHtml(cardId) {
+  const related = findRelated(cardId);
+  if (!related.length) return '';
+  return `<h3>You might also like</h3>
+    <ul class="related">${related.map((card) => `<li>${cardLink(card.card_id, card.name)}</li>`).join('')}</ul>`;
+}
+
+function placeBody(place, openKey) {
+  const guides = findGuides(place.place_id);
   const inside = guides.filter((g) => !g.own_card);
   const shared = guides.filter((g) => g.own_card);
-  const box = document.getElementById('place-window');
-  box.classList.toggle('no-photo', !place.photo);
+  return `
+    ${place.credit ? `<p class="source">Photo: ${Loader.escapeHtml(place.credit)}</p>` : ''}
+    <h2 id="window-name" tabindex="-1">${Loader.escapeHtml(place.place_name)}</h2>
+    <p>${Loader.escapeHtml(place.summary)}</p>
+    ${keyFactsHtml(place.card_id)}
+    <h3>${inside.length} guides to this place</h3>
+    <ul class="guides">${inside.map((g) => guideHtml(g, openKey)).join('')}</ul>
+    ${shared.length ? `<h3>Also covered in</h3>
+      <ul class="related">${shared.map((g) => `<li>${cardLink(g.post_key, g.title)}</li>`).join('')}</ul>` : ''}
+  `;
+}
+
+function postBody(row) {
+  const { note, post } = fullPostHtml(row, 3);
+  return `
+    <h2 id="window-name" tabindex="-1">${Loader.escapeHtml(row.title)}</h2>
+    ${sourceLine(row)}
+    ${keyFactsHtml(row.card_id)}
+    ${note}
+    ${post}
+  `;
+}
+
+// An address can name a card, or a guide that now lives inside a place.
+function findCardId(key) {
+  const match = query(
+    "SELECT card_id FROM card_posts WHERE card_id = ? OR site_id || '/' || post_id = ? LIMIT 1", [key, key]
+  )[0];
+  return match ? match.card_id : null;
+}
+
+function showCard(key) {
+  const cardId = findCardId(key);
+  if (!cardId) return false;
+  const row = findCards({ topic: null, need: null, town: null }).find((card) => card.card_id === cardId);
+  const box = document.getElementById('card-window');
+  const photo = row.place_id ? row.photo : null;
+  box.classList.toggle('no-photo', !photo);
   box.innerHTML = `
-    <div class="close-row"><button type="button" class="close" data-key="close:">Close</button></div>
-    ${place.photo ? `<img class="hero" src="${Loader.escapeHtml(place.photo)}" alt="" />` : ''}
+    <div class="close-row">
+      <button type="button" class="close" data-key="copy:">Copy link</button>
+      <button type="button" class="close" data-key="close:">Close</button>
+    </div>
+    ${photo ? `<img class="hero" src="${Loader.escapeHtml(photo)}" alt="" />` : ''}
     <div class="window-body">
-      ${place.credit ? `<p class="source">Photo: ${Loader.escapeHtml(place.credit)}</p>` : ''}
-      <h2 id="place-name">${Loader.escapeHtml(place.place_name)}</h2>
-      ${factsHtml(place.labels)}
-      <p>${Loader.escapeHtml(place.summary)}</p>
-      <h3>${inside.length} guides to this place</h3>
-      <ul class="guides">${inside.map(guideHtml).join('')}</ul>
-      ${shared.length ? `<p class="source">Also covered in: ${shared.map((g) => Loader.escapeHtml(g.title)).join('; ')}.</p>` : ''}
+      ${row.place_id ? placeBody(row, key) : postBody(row)}
+      ${relatedHtml(cardId)}
     </div>
   `;
-  box.showModal();
+  document.title = `${row.place_name || row.title} | ${SITE_NAME}`;
+  if (!box.open) box.showModal();
   box.scrollTop = 0;
+  const opened = box.querySelector('details[open]');
+  if (opened) opened.parentElement.scrollIntoView();
+  document.getElementById('window-name').focus({ preventScroll: true });
+  return true;
 }
 
 function renderCards() {
@@ -337,6 +488,11 @@ document.addEventListener('click', (event) => {
   // A click on the dark area around the window closes it.
   if (event.target.matches('dialog')) event.target.close();
   if (event.target.closest('#filter-toggle')) openSheet();
+  const link = event.target.closest('a[href^="#"]');
+  if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    event.preventDefault();
+    openAddress(link.getAttribute('href'));
+  }
   if (event.target.id === 'sheet-done') document.getElementById('sheet').close();
   const button = event.target.closest('button[data-key]');
   if (!button) return;
@@ -345,13 +501,93 @@ document.addEventListener('click', (event) => {
   if (kind === 'need') {
     choose(withFilter(kind, state[kind] === value ? null : value));
   }
-  if (kind === 'place') openPlace(value);
-  if (kind === 'close') document.getElementById('place-window').close();
+  if (kind === 'close') document.getElementById('card-window').close();
+  if (kind === 'copy') copyLink(button);
   if (kind === 'clear') choose({ need: null, town: null });
   if (kind === 'support') {
     choose({ topic: value, need: null, town: null });
   }
 });
+
+// The address decides what is open. history.state.depth counts the cards opened
+// since the list, so closing goes straight back to it in one step.
+function addressKey() {
+  try {
+    return decodeURIComponent(window.location.hash.slice(1));
+  } catch (error) {
+    return window.location.hash.slice(1);
+  }
+}
+
+function openAddress(hash) {
+  const depth = (window.history.state && window.history.state.depth) || 0;
+  window.history.pushState({ depth: depth + 1 }, '', hash);
+  followAddress();
+}
+
+function followAddress() {
+  const key = addressKey();
+  const box = document.getElementById('card-window');
+  const statusEl = document.getElementById('status-line');
+  if (key && showCard(key)) {
+    statusEl.hidden = true;
+    return;
+  }
+  if (key) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    statusEl.textContent = 'That link does not match anything on this site. It may have been removed. Here is everything else.';
+    statusEl.hidden = false;
+  }
+  document.title = SITE_NAME;
+  if (box.open) box.close();
+}
+
+// A shared link gets the list placed behind it, so Back and Close both have
+// somewhere to go.
+function openFirstAddress() {
+  if (window.location.hash.length > 1 && !(window.history.state && window.history.state.depth)) {
+    const { hash, pathname, search } = window.location;
+    if (findCardId(addressKey())) {
+      window.history.replaceState({ depth: 0 }, '', pathname + search);
+      window.history.pushState({ depth: 1 }, '', hash);
+    }
+  }
+  followAddress();
+}
+
+window.addEventListener('popstate', followAddress);
+
+// Escape, the Close button and a click outside all end here.
+document.getElementById('card-window').addEventListener('close', () => {
+  const key = addressKey();
+  document.title = SITE_NAME;
+  if (key) {
+    const depth = (window.history.state && window.history.state.depth) || 0;
+    if (depth) window.history.go(-depth);
+    else window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+  // After a shared link there was no card to return to, so find it in the list.
+  if (document.activeElement === document.body && key) {
+    const link = document.querySelector(`.open-card[href="#${CSS.escape(key)}"]`);
+    if (link) link.focus();
+  }
+});
+
+async function copyLink(button) {
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    button.textContent = 'Link copied';
+  } catch (error) {
+    button.textContent = 'Copy it from the address bar';
+  }
+}
+
+// A picture that is missing is left out, rather than shown as a broken one.
+document.addEventListener('error', (event) => {
+  if (event.target.matches && event.target.matches('.post img')) {
+    (event.target.closest('figure') || event.target).remove();
+  }
+}, true);
 
 document.addEventListener('change', (event) => {
   if (event.target.matches('.town')) choose(withFilter('town', event.target.value || null));
@@ -373,6 +609,7 @@ async function startApp() {
 
     renderSupport();
     render();
+    openFirstAddress();
   } catch (error) {
     statusEl.textContent = `The activities could not load. Check your internet connection and reload the page. (${error.message})`;
     statusEl.hidden = false;
